@@ -22,17 +22,17 @@ test('CSS、入口及模組引用與 SW 離線快取使用同一版本',()=>{
  assert.ok(sw.includes('lifecycle-v'+version));
 });
 
-async function simulate(status){
+async function simulate(status,health={ok:true}){
  const shell=[{hidden:true,inert:true},{hidden:true,inert:true}];
  const panel={hidden:false},message={},button={hidden:true},retry={hidden:true};
- const elems={'login-panel':panel,'login-message':message,'google-signin':button,'login-retry':retry};
+ const elems={'login-panel':panel,'login-message':message,'google-signin':button,'login-retry':retry,'startup-progress':{}};
  const imports=[];
- await vm.runInNewContext('(async()=>{'+login.replaceAll('import(','mockImport(')+'})()',{
+ await vm.runInNewContext('(async()=>{'+login.replace(/^import .*?;\n/,'').replaceAll('import(','mockImport(')+'})()',{
   document:{getElementById:id=>elems[id],querySelector:s=>shell[s==='main'?0:1],body:{classList:{remove(){},add(){}}}},
-  navigator:{},fetch:async()=>({ok:true,json:async()=>status}),AbortSignal,URLSearchParams,location:{search:''},
+  navigator:{},window:{addEventListener(){}},readJSON:async url=>{if(url==='./healthz'){if(health instanceof Error)throw health;return health;}return status;},AbortSignal,URLSearchParams,location:{search:''},
   mockImport:async path=>{imports.push(path);}
  });
- return {shell,panel,button,imports};
+ return {shell,panel,button,imports,retry,message,progress:elems['startup-progress']};
 }
 test('未登入時，只呈現登入區，不載入應用程式',async()=>{
  const r=await simulate({mode:'google',authenticated:false,ready:true});
@@ -43,4 +43,9 @@ test('已通過授權模式後，登入區隱藏且主內容才解除隱藏及 i
  const r=await simulate({mode:'legacy',authenticated:false});
  assert.equal(r.panel.hidden,true);assert.ok(r.shell.every(x=>!x.hidden&&!x.inert));
  assert.deepEqual(r.imports,['./app.mjs?v='+version]);
+});
+
+test('後端無法連接時，維持帳號鎖定與重新檢查按鈕',async()=>{
+ const r=await simulate({mode:'legacy',authenticated:false},Error('502'));
+ assert.equal(r.panel.hidden,false);assert.equal(r.retry.hidden,false);assert.equal(r.progress.hidden,true);assert.deepEqual(r.imports,[]);assert.ok(r.shell.every(x=>x.hidden&&x.inert));
 });

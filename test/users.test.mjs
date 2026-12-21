@@ -42,11 +42,12 @@ test('實際 HTTP API 隔離使用者、阻擋非管理者及跨帳號修改，�
  assert.equal(googleSession(c,makeSession(legacy,who)),null);
  const mk=name=>({revision:'r',tasks:[{id:'1',name,category:'other',interval:1,unit:'day',mode:'completion',due:'2020-12-21',anchorDay:21}],history:[],subscriptions:[],logs:[],_rows:1});
  const tables=new Map([['LifeCycleUsers',encodeUsers(users)],[OWNER_TAB,encodeRows(mk('owner private'))],[u.tab,encodeRows(mk('friend private'))]]);
- const original=global.fetch;
+ const original=global.fetch;let sheetsUnavailable=false;
  global.fetch=async(url,opt={})=>{
   const v=new URL(url);
   if(v.hostname==='oauth2.googleapis.com')return Response.json({access_token:'fake',expires_in:3600});
   if(v.hostname==='sheets.googleapis.com'){
+   if(sheetsUnavailable)return Response.json({error:'temporary'},{status:503});
    if(v.pathname.includes('/values/')){
     const tab=decodeURIComponent(v.pathname.split('/values/')[1]).split('!')[0];
     if(opt.method==='PUT'){tables.set(tab,JSON.parse(opt.body).values);return Response.json({});}
@@ -83,6 +84,7 @@ test('實際 HTTP API 隔離使用者、阻擋非管理者及跨帳號修改，�
   const stateView=await (await call(friend,u.id,'/api/cloud/state')).json();assert.equal(Object.hasOwn(stateView,'shortcut'),false);
   const due=await shortcut(token,'GET','?account=owner');assert.equal(due.status,200);
   const summary=await due.json();assert.match(summary.notes,/friend changed/);assert.doesNotMatch(summary.notes,/owner private/);
+  sheetsUnavailable=true;const unavailable=await shortcut(token);assert.equal(unavailable.status,503);assert.equal(unavailable.headers.get('Retry-After'),'5');const failure=await unavailable.json();assert.equal(failure.ok,false);assert.equal(failure.status,'unavailable');assert.equal(Object.hasOwn(failure,'widgetTitle'),false);sheetsUnavailable=false;assert.equal((await shortcut(token)).status,200);
   assert.equal((await shortcut(token,'PUT')).status,405);
   assert.equal((await original(base+'/api/cloud/state',{headers:{Authorization:'Bearer '+token,'X-LifeCycle-Account':u.id}})).status,401);
   const rotated=await (await call(friend,u.id,'/api/shortcut/key','POST')).json();

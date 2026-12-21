@@ -212,3 +212,10 @@ body.locked .login-panel {
 .login-panel .status { text-align: center; }
 .login-panel .google-signin { background: #176347; color: #fff; border: 1px solid #176347; min-height: 48px; border-radius: 14px; }
 .login-panel .muted { margin: 14px 0 0; }
+
+/* V0.7.0: indeterminate progress, no fabricated percentage */
+.startup-progress { height: 5px; overflow: hidden; border-radius: 999px; background: #dceae1; margin: 12px 4px 18px; }
+.startup-progress span { display: block; width: 38%; height: 100%; border-radius: inherit; background: #278362; animation: startup-sweep 1.6s ease-in-out infinite alternate; }
+@keyframes startup-sweep { from { transform: translateX(-80%); } to { transform: translateX(245%); } }
+@media (prefers-reduced-motion: reduce) { .startup-progress span { animation: none; width: 100%; opacity: .75; } }
+.connection-banner { position: relative; margin: 0 0 14px; padding: 11px 13px; border-radius: 12px; background: #fff2d7; color: #6b4915; font-size: 13px; line-height: 1.5; }

@@ -1,12 +1,19 @@
-const CACHE='lifecycle-v0.5.5';
-const ASSETS=['./','./style.css?v=0.5.5','./app.mjs?v=0.5.5','./login.mjs?v=0.5.5','./admin.mjs?v=0.5.5','./shortcut-ui.mjs?v=0.5.5','./cycles.mjs?v=0.5.5','./cloud-ui.mjs?v=0.5.5','./manifest.webmanifest','./brand-logo.png','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
+const CACHE='lifecycle-v0.7.0';
+const ASSETS=['./','./style.css?v=0.7.0','./app.mjs?v=0.7.0','./login.mjs?v=0.7.0','./admin.mjs?v=0.7.0','./shortcut-ui.mjs?v=0.7.0','./cycles.mjs?v=0.7.0','./cloud-ui.mjs?v=0.7.0','./network.mjs?v=0.7.0','./manifest.webmanifest','./brand-logo.png','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(new URL(a,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('lifecycle-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+// Use the versioned, already installed app shell before touching the backend.
+// Only shell routes and exact static assets are intercepted; auth/API never are.
 self.addEventListener('fetch',e=>{
- const u=new URL(e.request.url);
- if(e.request.method!=='GET'||u.origin!==location.origin||u.pathname.includes('/api/')||u.pathname.startsWith('/auth/')||u.pathname.endsWith('/healthz'))return;
- if(e.request.mode==='navigate'){e.respondWith(fetch(e.request,{cache:'no-store'}).catch(()=>caches.match('./')));return;}
- if(ASSETS.some(a=>new URL(a,self.registration.scope).href===u.href)){e.respondWith(fetch(e.request,{cache:'no-store'}).then(r=>{if(r.ok){const copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));}return r;}).catch(()=>caches.match(e.request)));}
+ const u=new URL(e.request.url),scope=new URL(self.registration.scope);
+ if(e.request.method!=='GET'||u.origin!==scope.origin)return;
+ const shell=[new URL('./',scope).pathname,new URL('./index.html',scope).pathname].includes(u.pathname);
+ const asset=ASSETS.some(a=>new URL(a,scope).href===u.href);
+ if(e.request.mode==='navigate'&&shell){
+  e.respondWith(caches.open(CACHE).then(async c=>(await c.match(new URL('./',scope)))||fetch(e.request)));
+ }else if(asset){
+  e.respondWith(caches.open(CACHE).then(async c=>(await c.match(e.request))||fetch(e.request)));
+ }
 });
 self.addEventListener('push',e=>{
  let d={};try{d=e.data?.json()||{};}catch{}

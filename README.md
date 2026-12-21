@@ -120,3 +120,11 @@ shortcuts sign --mode anyone --input LifeCycle.unsigned.shortcut --output LifeCy
 ## V0.5.5 共用 iPhone 捷徑正式下載
 使用 Mac 的 Apple Shortcuts CLI `--mode anyone` 簽署通用模板（31 個動作，無個人金鑰）。使用者提供的 AEA1 封裝以原始位元組儲存於 `shortcuts/LifeCycle.shortcut`；SHA-256 在 server.mjs 固定，缺檔或不符時下載失敗並隱藏按鈕。正式站 `/api/shortcut/installer` 回傳下載狀態，`/api/shortcut/download` 同源提供原始檔；不再依賴 GitHub Release API，也不經 PWA 離線快取。
 首次安裝仍須建立專用提醒事項列表、產生並複製自己的金鑰、使用 iPhone Safari 下載後匯入捷徑，手動執行並允許存取，再設定每日自動化及鎖屏小工具。此版已檢查檔案格式、原始模板與下載完整性，Apple 信任驗證與提醒事項動作仍需 iPhone 實機測試。未修改金鑰授權、雲端資料或推播流程。
+
+## V0.7.0 啟動體驗與連線穩定性
+- 沿用原 Render 免費 Web Service、同源 OAuth Cookie／推播及所有 API，無須搬移資料或更換 iPhone 捷徑。
+- 已安裝或成功載入過新版 PWA 後，Service Worker 以版本化快取立即提供 HTML、CSS 與模組；導航不再等待冷啟動或接受 502 頁面。首次開啟、快取遭系統清除或舊版尚未更新時仍須等待 Render 回應。
+- 使用原有 `/healthz`（Render 已配置健康檢查），顯示不定進度條，再驗證登入。健康檢查與唯讀 API 最多 3 次嘗試，各次逾時 30 秒，退避 1.5/3 秒；401/403 不重試。寫入不盲目重送，沿用 revision 衝突檢查。
+- 本機帳號快取不更名、不清除。登入確認後立即顯示本機資料，並提示正在同步、離線或版本衝突，恢復網路或回到前景後再同步；冷啟動離線時維持登入鎖定，避免顯示非當前使用者的資料。
+- 捷徑成功回應（status=ready）完全相容，暫時性上游失敗回傳 503、Retry-After、ok=false/status=unavailable，不回傳空白摘要。已安裝 V0.6.1 客戶端的 ready 判斷在修改提醒事項之前，保留舊提醒；Render 本身休眠期間仍可能由平台直接回傳 502 或逾時，需另一次自動化重試。簽署安裝檔維持原版位元組，未在伺服器重新簽署。
+- 更新方式：保持網路連線開啟原 PWA，待新版載入完成後關閉並再開啟；確認設定版號 V0.7.0。請勿清除網站資料或移除主畫面 App。
