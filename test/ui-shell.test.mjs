@@ -49,3 +49,10 @@ test('後端無法連接時，維持帳號鎖定與重新檢查按鈕',async()=>
  const r=await simulate({mode:'legacy',authenticated:false},Error('502'));
  assert.equal(r.panel.hidden,false);assert.equal(r.retry.hidden,false);assert.equal(r.progress.hidden,true);assert.deepEqual(r.imports,[]);assert.ok(r.shell.every(x=>x.hidden&&x.inert));
 });
+
+test('設定頁提供完整操作及捷徑指引，且保留實際控制項',()=>{
+ for(const phrase of ['首次使用與安裝 App','建立、編輯與完成循環任務','雲端同步與換手機','每日 07:00 推播通知','步驟 1｜準備列表與個人金鑰','步驟 2｜下載及匯入捷徑','步驟 3｜首次手動執行與驗證','步驟 4｜設定每日自動化','步驟 5｜加入主畫面／鎖定畫面小工具','步驟 6｜故障排除、更新及安全']) assert.ok(html.includes(phrase),phrase);
+ for(const id of ['shortcut-install','shortcut-check','shortcut-issue','shortcut-token','shortcut-copy','shortcut-revoke','shortcut-status','shortcut-install-status']) assert.equal(html.split('id="'+id+'"').length,2,id);
+ assert.match(html,/重新產生會讓舊捷徑的金鑰立即失效/);
+ assert.match(html,/匯入捷徑不會自動建立/);
+});

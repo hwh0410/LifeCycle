@@ -42,6 +42,7 @@ export function validSubscription(sub){
 }
 // Public generic installer only: no account credentials or personalized payload.
 const installerUrl='/api/shortcut/download';
+const installerVersion='0.5.5'; // actual bundled signed installer, not app version
 const installerSha256='4f11f478e576103370416898052a82c7fa2e287248f45c30a90f1e4f31a56b85';
 async function installerBytes(){
  try{
@@ -53,7 +54,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   const path=new URL(req.url,'http://localhost').pathname;
-  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.7.0',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
+  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.7.1',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
   if(req.method==='GET'&&path==='/api/auth/status'){
    try{
     const user=session(req),actor=user&&google.multi?await exclusive(()=>account(req,false)):null;
@@ -110,7 +111,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&path==='/api/shortcut/installer'){
    const data=await installerBytes();
-   return json(res,200,{ready:!!data,url:data?installerUrl:null,size:data?.length||0,sha256:data?installerSha256:null});
+   return json(res,200,{ready:!!data,url:data?installerUrl:null,size:data?.length||0,sha256:data?installerSha256:null,version:data?installerVersion:null});
   }
   if(path===installerUrl&&['GET','HEAD'].includes(req.method)){
    const data=await installerBytes();

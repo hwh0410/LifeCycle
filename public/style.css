@@ -219,3 +219,20 @@ body.locked .login-panel {
 @keyframes startup-sweep { from { transform: translateX(-80%); } to { transform: translateX(245%); } }
 @media (prefers-reduced-motion: reduce) { .startup-progress span { animation: none; width: 100%; opacity: .75; } }
 .connection-banner { position: relative; margin: 0 0 14px; padding: 11px 13px; border-radius: 12px; background: #fff2d7; color: #6b4915; font-size: 13px; line-height: 1.5; }
+
+/* Settings help: native accordion with readable mobile sections */
+.guide-panel { scroll-margin-top: 16px; }
+.guide-item { border-top: 1px solid #e1ece4; padding: 0; margin: 10px 0 0; }
+.guide-item summary { color: #185339; font-weight: 700; cursor: pointer; min-height: 44px; padding: 12px 0; line-height: 1.45; }
+.guide-item summary:focus-visible { outline: 2px solid #338662; outline-offset: 3px; border-radius: 5px; }
+.guide-item ol { padding-left: 22px; margin: 0 0 12px; }
+.guide-item li { margin-bottom: 9px; line-height: 1.6; }
+.guide-item a, .guide-panel a { color: #146447; text-decoration: underline; overflow-wrap: anywhere; }
+.guide-callout { background: #edf6ef; color: #275a42; border: 1px solid #dcebe0; border-radius: 12px; padding: 12px; margin: 14px 0; font-size: 13px; line-height: 1.6; }
+.guide-compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 9px 0; }
+.guide-compare>div { background: #f1f7f2; border: 1px solid #e0eae2; border-radius: 10px; padding: 10px; }
+.guide-compare p { margin: 6px 0 0; font-size: 13px; }
+.guide-faq { margin: 0 0 10px; }
+.guide-faq dt { font-weight: 700; color: #254b37; margin: 14px 0 4px; }
+.guide-faq dd { margin: 0 0 10px; color: #45594d; line-height: 1.65; font-size: 13px; }
+@media(max-width: 430px){.guide-compare{grid-template-columns:1fr}}

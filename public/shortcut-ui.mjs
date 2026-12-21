@@ -19,7 +19,7 @@ async function checkInstaller(){
   const r=await fetch('./api/shortcut/installer',{cache:'no-store',signal:AbortSignal.timeout(15000)});
   const d=await r.json();
   if(r.ok&&d.ready&&d.url==='/api/shortcut/download'){
-   install.href=d.url;install.hidden=false;installStatus.textContent='共用簽署檔已就緒。首次安裝請先產生並複製個人金鑰。';
+   install.href=d.url;install.hidden=false;const version=d.version||'0.5.5';install.textContent='下載 LifeCycle 捷徑 V'+version;installStatus.textContent=version==='0.6.1'?'V0.6.1 通用簽署檔已就緒。首次安裝請先產生並複製個人金鑰。':'目前提供 V'+version+' 舊版簽署檔（可作備援）；V0.6.1 正式通用檔等待 Apple 簽署。已安裝 V0.6.1 者請保留原捷徑。';
   }else{installStatus.textContent='共用安裝套件尚未就緒，請稍後再檢查。';}
  }catch{installStatus.textContent='目前無法確認安裝套件，請稍後重試。';}
 }
