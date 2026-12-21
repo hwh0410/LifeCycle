@@ -56,7 +56,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   const path=new URL(req.url,'http://localhost').pathname;
-  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.5.3',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
+  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.5.4',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
   if(req.method==='GET'&&path==='/api/auth/status'){
    try{
     const user=session(req),actor=user&&google.multi?await exclusive(()=>account(req,false)):null;
@@ -213,7 +213,7 @@ const server=http.createServer(async(req,res)=>{
     }catch(error){return json(res,502,{error:'推播服務未接受請求',status:error.statusCode||null});}
   }
   if(req.method!=='GET'||!files[path])return json(res,404,{error:'Not found'});
-  try{const name=files[path];const data=await readFile(new URL('./public/'+name,import.meta.url));res.writeHead(200,{'Content-Type':types[name.split('.').pop()],'Cache-Control':'no-cache'});res.end(data);}catch{json(res,500,{error:'Asset unavailable'});}
+  try{const name=files[path];const data=await readFile(new URL('./public/'+name,import.meta.url));res.writeHead(200,{'Content-Type':types[name.split('.').pop()],'Cache-Control':/\.(?:html|css|mjs|js)$/.test(name)?'no-store':'no-cache'});res.end(data);}catch{json(res,500,{error:'Asset unavailable'});}
 });
 export {server};
 if(process.env.NODE_ENV!=='test')server.listen(Number(env.PORT||8080),'0.0.0.0',()=>console.log('LifeCycle ready; push configured:',configured));

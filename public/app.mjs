@@ -1,5 +1,5 @@
-import {today,addCycle,daysUntil,nextAfter} from './cycles.mjs';
-import {initCloud} from './cloud-ui.mjs';
+import {today,addCycle,daysUntil,nextAfter} from './cycles.mjs?v=0.5.4';
+import {initCloud} from './cloud-ui.mjs?v=0.5.4';
 const $=id=>document.getElementById(id);
 const account=document.documentElement.dataset.account||'';
 const K='lifecycle-v01'+(account?':'+account:'');
@@ -63,4 +63,4 @@ $('local').onclick=async()=>{try{if(Notification.permission!=='granted')return s
 $('remote').onclick=async()=>{const b=$('remote');b.disabled=true;try{const sub=await reg.pushManager.getSubscription(),token=$('token').value;if(!sub||(!document.body.classList.contains('google-mode')&&!token))throw Error('請先訂閱並登入或填入通行碼');const res=await fetch('./api/push/test',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...accountHeaders()},body:JSON.stringify({subscription:sub}),signal:AbortSignal.timeout(90000)});const out=await res.json();if(!res.ok)throw Error(out.error+(out.status?' ('+out.status+')':''));$('token').value='';status('推播服務已接受（HTTP '+out.status+'）。請查看手機通知中心；這不等於已確認送達。');}catch(e){status('遠端測試失敗：'+e.message);}finally{b.disabled=false;}};
 $('unsubscribe').onclick=async()=>{try{const sub=await reg.pushManager.getSubscription();if(sub){await cloud.removeDevice(sub.endpoint);await sub.unsubscribe();}await refresh();}catch(e){status(e.message);}};
 const cloud=initCloud({getData:()=>data,setData:d=>{data=d;localStorage.setItem(K,JSON.stringify(data));render();},toast});
-render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(e=>status('Service Worker 安裝失敗：'+e.message));window.addEventListener('pageshow',render);
+render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(e=>status('Service Worker 安裝失敗：'+e.message));window.addEventListener('pageshow',render);

@@ -1,5 +1,8 @@
 const panel=document.getElementById('login-panel'),message=document.getElementById('login-message');
 const btn=document.getElementById('google-signin');
+const shell=[document.querySelector('main'),document.querySelector('nav')];
+// Register even on the login page so browser and installed PWA update independently.
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});
 async function status(){const r=await fetch('./api/auth/status',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(90000)});if(!r.ok)throw Error('auth unavailable');return r.json();}
 try{
  const a=await status();
@@ -13,11 +16,13 @@ try{
      try{const scoped=key+':owner',old=localStorage.getItem(key);if(localStorage.getItem(scoped)===null&&old!==null)localStorage.setItem(scoped,old);}catch{}
     }
    }
-   await import('./shortcut-ui.mjs').catch(()=>{});
-   if(a.admin){document.getElementById('admin-nav').hidden=false;await import('./admin.mjs');}
+   await import('./shortcut-ui.mjs?v=0.5.4').catch(()=>{});
+   if(a.admin){document.getElementById('admin-nav').hidden=false;await import('./admin.mjs?v=0.5.4');}
   }
-  await import('./app.mjs');
-  document.body.classList.remove('locked');panel.hidden=true;
+  await import('./app.mjs?v=0.5.4');
+  panel.hidden=true;
+  for(const item of shell){item.hidden=false;item.inert=false;}
+  document.body.classList.remove('locked');
   if(a.mode==='google'){
    document.getElementById('account-email').textContent=a.email;
    document.getElementById('account-logout').onclick=async()=>{try{

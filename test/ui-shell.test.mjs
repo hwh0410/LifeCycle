@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+
+const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
+const sw=await readFile(new URL('../public/sw.js',import.meta.url),'utf8');
+const login=await readFile(new URL('../public/login.mjs',import.meta.url),'utf8');
+const app=await readFile(new URL('../public/app.mjs',import.meta.url),'utf8');
+const {version}=JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8'));
+
+test('登入前 HTML 本身隱藏並停用主頁與導覽，不依賴 CSS',()=>{
+ assert.match(html,/<main\s+hidden\s+inert>/);
+ assert.match(html,/<nav[^>]+\bhidden\s+inert>/);
+});
+test('CSS、入口及模組引用與 SW 離線快取使用同一版本',()=>{
+ for(const file of ['style.css','login.mjs'])assert.ok(html.includes('./'+file+'?v='+version));
+ for(const [source,files] of [[login,['app.mjs','admin.mjs','shortcut-ui.mjs']],[app,['cycles.mjs','cloud-ui.mjs']]])
+  for(const file of files)assert.ok(source.includes('./'+file+'?v='+version));
+ for(const file of ['style.css','login.mjs','app.mjs','admin.mjs','shortcut-ui.mjs','cycles.mjs','cloud-ui.mjs'])
+  assert.ok(sw.includes('./'+file+'?v='+version));
+ assert.ok(sw.includes('lifecycle-v'+version));
+});
+
+async function simulate(status){
+ const shell=[{hidden:true,inert:true},{hidden:true,inert:true}];
+ const panel={hidden:false},message={},button={hidden:true},retry={hidden:true};
+ const elems={'login-panel':panel,'login-message':message,'google-signin':button,'login-retry':retry};
+ const imports=[];
+ await vm.runInNewContext('(async()=>{'+login.replaceAll('import(','mockImport(')+'})()',{
+  document:{getElementById:id=>elems[id],querySelector:s=>shell[s==='main'?0:1],body:{classList:{remove(){},add(){}}}},
+  navigator:{},fetch:async()=>({ok:true,json:async()=>status}),AbortSignal,URLSearchParams,location:{search:''},
+  mockImport:async path=>{imports.push(path);}
+ });
+ return {shell,panel,button,imports};
+}
+test('未登入時，只呈現登入區，不載入應用程式',async()=>{
+ const r=await simulate({mode:'google',authenticated:false,ready:true});
+ assert.equal(r.panel.hidden,false);assert.equal(r.button.hidden,false);assert.deepEqual(r.imports,[]);
+ assert.ok(r.shell.every(x=>x.hidden&&x.inert));
+});
+test('已通過授權模式後，登入區隱藏且主內容才解除隱藏及 inert',async()=>{
+ const r=await simulate({mode:'legacy',authenticated:false});
+ assert.equal(r.panel.hidden,true);assert.ok(r.shell.every(x=>!x.hidden&&!x.inert));
+ assert.deepEqual(r.imports,['./app.mjs?v='+version]);
+});

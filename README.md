@@ -112,3 +112,6 @@ shortcuts sign --mode anyone --input LifeCycle.unsigned.shortcut --output LifeCy
 ## V0.5.3 清新自然 UI
 
 依 D＋F 概念稿調整亮色首頁：森林綠循環葉片品牌、淡薄荷背景、彩色類別線條圖示、緊湊卡片與清楚的紅黃綠狀態。更新 PWA、Apple touch 及推播圖示；保留 manifest ID、原有任務資料、同步與通知授權，不改變週期及帳號邏輯。iPhone 已安裝的主畫面圖示由 iOS 快取控制，可能需重新加入主畫面才會更新。
+
+## V0.5.4 Safari / PWA 介面一致性
+版本化 CSS 及 JS 模組網址、登入前以 HTML hidden/inert 隔離主介面、重新取得 Service Worker 靜態資源，防止 Safari 舊快取混用深色樣式及新版 HTML；未登入僅顯示登入頁，登入後使用同一亮色介面。不改變資料、帳號與 PWA 安裝識別。

@@ -194,3 +194,21 @@ nav button.active { background: #e1f2e6; color: #176347; }
   .task-icon svg { width: 22px; height: 22px; }
   .task-complete { padding: 8px 10px; min-width: 50px; }
 }
+
+/* Safari/PWA share a single bright login shell; no app UI until authentication. */
+html { color-scheme: only light; background: #f0f7f1; }
+body { -webkit-text-size-adjust: 100%; }
+body.locked { display: flow-root; }
+body.locked .login-panel {
+  width: min(calc(100% - 36px), 400px);
+  margin: max(28px, calc(10vh + env(safe-area-inset-top))) auto 32px;
+  padding: 30px 22px 24px;
+  background: #ffffffed;
+  border: 1px solid #dce8df;
+  border-radius: 24px;
+  box-shadow: 0 8px 30px #214a3012;
+}
+.login-panel h1 { font-size: 30px; }
+.login-panel .status { text-align: center; }
+.login-panel .google-signin { background: #176347; color: #fff; border: 1px solid #176347; min-height: 48px; border-radius: 14px; }
+.login-panel .muted { margin: 14px 0 0; }
