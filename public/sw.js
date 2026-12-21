@@ -1,5 +1,5 @@
-const CACHE='lifecycle-v0.7.1';
-const ASSETS=['./','./style.css?v=0.7.1','./app.mjs?v=0.7.1','./login.mjs?v=0.7.1','./admin.mjs?v=0.7.1','./shortcut-ui.mjs?v=0.7.1','./cycles.mjs?v=0.7.1','./cloud-ui.mjs?v=0.7.1','./network.mjs?v=0.7.1','./manifest.webmanifest','./brand-logo.png','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
+const CACHE='lifecycle-v0.7.2';
+const ASSETS=['./','./style.css?v=0.7.2','./app.mjs?v=0.7.2','./login.mjs?v=0.7.2','./admin.mjs?v=0.7.2','./shortcut-ui.mjs?v=0.7.2','./cycles.mjs?v=0.7.2','./cloud-ui.mjs?v=0.7.2','./network.mjs?v=0.7.2','./manifest.webmanifest','./brand-logo.png','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(a=>new Request(new URL(a,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('lifecycle-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 // Use the versioned, already installed app shell before touching the backend.

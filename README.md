@@ -133,3 +133,8 @@ shortcuts sign --mode anyone --input LifeCycle.unsigned.shortcut --output LifeCy
 - 設定頁新增可展開的初次安裝、循環任務、雲端同步、每日推播及常見問題；iPhone 捷徑區提供六步驟教學，涵蓋金鑰、匯入、手動驗證、每日自動化、主／鎖定畫面小工具及故障排除。
 - 已驗證 V0.6.1 通用原始模板（35 個動作、未填個人金鑰、ready 判斷在更新前）另存 shortcuts/LifeCycle-V0.6.1.unsigned.plist。Apple 簽署需在已登入 iCloud 的 Mac 執行，沒有以未簽署檔冒充可安裝檔。
 - 安裝狀態 API 新增 version 欄位，介面清楚顯示真正的下載檔版本；在 V0.6.1 通用簽署檔取得前保留原簽署 V0.5.5 備援檔。已安裝 V0.6.1 的使用者不必變更個人金鑰或自動化。
+
+## V0.7.2 定稿版：V0.6.1 正式捷徑
+- 將使用者提供的原始 Apple AEA1 簽署安裝檔（25,472 bytes）以原始位元組替換 `shortcuts/LifeCycle.shortcut`，未解包、修改或重新簽署。SHA-256：`5c0ea374e70a71570912f5bf9186b94cc8c56d85d6bc80628bd26e47f8a84718`。
+- 正式下載狀態與附件檔名均標示 V0.6.1；下載前須符合固定雜湊與封裝標頭檢查。原始模板另存 `shortcuts/LifeCycle-V0.6.1.unsigned.plist`，已檢查空白金鑰與匯入問題。簽署封裝內部與 Apple 實機信任驗證仍依 iOS 判定。
+- 保留完整設定教學、帳號及資料同步、既有金鑰、自動化、健康檢查與快取策略；已正常使用 V0.6.1 者不必重新安裝，也不必重新產生金鑰。

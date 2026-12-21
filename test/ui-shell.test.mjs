@@ -56,3 +56,9 @@ test('設定頁提供完整操作及捷徑指引，且保留實際控制項',()=
  assert.match(html,/重新產生會讓舊捷徑的金鑰立即失效/);
  assert.match(html,/匯入捷徑不會自動建立/);
 });
+
+test('定稿版明確標示 V0.6.1 正式下載檔，並移除等待簽署提示',()=>{
+ assert.match(html,/download="LifeCycle V0.6.1.shortcut"/);
+ assert.match(html,/LifeCycle V0.6.1。已正常使用此版本者不需要重新下載或設定/);
+ assert.doesNotMatch(html,/舊版簽署檔則須先手動/);
+});
