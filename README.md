@@ -108,3 +108,7 @@ plutil -convert binary1 -o LifeCycle.unsigned.shortcut LifeCycle.unsigned.plist 
 shortcuts sign --mode anyone --input LifeCycle.unsigned.shortcut --output LifeCycle.shortcut
 ```
 提供簽署後的 LifeCycle.shortcut（不得包含個人金鑰），後續整合安裝檔並完成 iPhone 實機測試。既有每日推播不受此待辦影響。
+
+## V0.5.3 清新自然 UI
+
+依 D＋F 概念稿調整亮色首頁：森林綠循環葉片品牌、淡薄荷背景、彩色類別線條圖示、緊湊卡片與清楚的紅黃綠狀態。更新 PWA、Apple touch 及推播圖示；保留 manifest ID、原有任務資料、同步與通知授權，不改變週期及帳號邏輯。iPhone 已安裝的主畫面圖示由 iOS 快取控制，可能需重新加入主畫面才會更新。

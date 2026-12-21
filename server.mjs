@@ -25,7 +25,7 @@ function redirect(res,url){res.writeHead(303,{'Location':url,'Cache-Control':'no
 
 const configured=Boolean(env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT&&env.TEST_ACCESS_TOKEN?.length>=24);
 if(configured) webpush.setVapidDetails(env.VAPID_SUBJECT,env.VAPID_PUBLIC_KEY,env.VAPID_PRIVATE_KEY);
-const files={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/login.mjs':'login.mjs','/admin.mjs':'admin.mjs','/shortcut-ui.mjs':'shortcut-ui.mjs','/cycles.mjs':'cycles.mjs','/cloud-ui.mjs':'cloud-ui.mjs','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/apple-touch-icon.png':'apple-touch-icon.png'};
+const files={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/login.mjs':'login.mjs','/admin.mjs':'admin.mjs','/shortcut-ui.mjs':'shortcut-ui.mjs','/cycles.mjs':'cycles.mjs','/cloud-ui.mjs':'cloud-ui.mjs','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/brand-logo.png':'brand-logo.png','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/apple-touch-icon.png':'apple-touch-icon.png'};
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',mjs:'text/javascript; charset=utf-8',js:'text/javascript; charset=utf-8',webmanifest:'application/manifest+json',png:'image/png'};
 const hash=v=>createHash('sha256').update(v).digest();
 const auth=v=>configured&&typeof v==='string'&&timingSafeEqual(hash(v),hash(env.TEST_ACCESS_TOKEN));
@@ -56,7 +56,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   const path=new URL(req.url,'http://localhost').pathname;
-  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.5.2',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
+  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.5.3',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
   if(req.method==='GET'&&path==='/api/auth/status'){
    try{
     const user=session(req),actor=user&&google.multi?await exclusive(()=>account(req,false)):null;
