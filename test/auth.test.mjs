@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import webpush from 'web-push';
 import {googleConfig,makeSession,googleSession,startGoogle,finishGoogle,loginCookie,stateCookie,cookie} from '../auth.mjs';
-const env={GOOGLE_LOGIN_ENABLED:'true',GOOGLE_OAUTH_CLIENT_ID:'fake-client',GOOGLE_OAUTH_CLIENT_SECRET:'fake-client-secret-123456789',GOOGLE_ALLOWED_EMAILS:'owner@example.com'};
+const env={MULTI_USER_ENABLED:'false',GOOGLE_LOGIN_ENABLED:'true',GOOGLE_OAUTH_CLIENT_ID:'fake-client',GOOGLE_OAUTH_CLIENT_SECRET:'fake-client-secret-123456789',GOOGLE_ALLOWED_EMAILS:'owner@example.com'};
 const c=googleConfig(env),user={email:'owner@example.com',email_verified:true,sub:'123'};
 test('未啟用或設定不完整時不發出 Google session',()=>{
  assert.equal(googleConfig({}).enabled,false);
