@@ -23,7 +23,7 @@ async function api(suffix,method='GET',body){
 }
 export const OWNER_TAB='LifeCycleState';
 const HEADER=['type','id','label','data_json'];
-const empty=()=>({revision:'initial',tasks:[],history:[],subscriptions:[],logs:[],_rows:1});
+const empty=()=>({revision:'initial',tasks:[],history:[],subscriptions:[],logs:[],shortcut:null,_rows:1});
 const initialized=new Set();
 export function validTab(tab){return tab===OWNER_TAB||tab==='LifeCycleUsers'||/^LC_[a-f0-9]{32}$/.test(tab);}
 export async function ensureTab(tab,columns=4,rows=10000){
@@ -50,6 +50,7 @@ export function decodeRows(rows){
  const s=empty();s._rows=rows.length;
  for(const r of rows.slice(1)){if(!r[0])continue;const item=JSON.parse(r[3]);
   if(r[0]==='revision')s.revision=item;
+  else if(r[0]==='shortcut'){if(s.shortcut||!item||!(/^[a-f0-9]{64}$/).test(item.hash)||!Number.isSafeInteger(item.expires))throw Error('捷徑授權資料格式不正確');s.shortcut=item;}
   else if(['tasks','history','subscriptions','logs'].includes(r[0]))s[r[0]].push(item);
   else throw Error('未知資料類型，停止覆寫');
  }
@@ -60,6 +61,7 @@ export function encodeRows(s){
  for(const type of ['tasks','history','subscriptions','logs'])for(const [i,item] of s[type].entries()){
   rows.push([type,String(item.id||item.key||i),type==='tasks'?item.name:type==='history'?item.name:type==='logs'?item.status:'推播裝置',JSON.stringify(item)]);
  }
+ if(s.shortcut)rows.push(['shortcut','key','iPhone 捷徑授權（雜湊）',JSON.stringify(s.shortcut)]);
  if(rows.length>10000)throw Error('資料超過工作表容量');
  while(rows.length<s._rows) rows.push(['','','','']);
  return rows;

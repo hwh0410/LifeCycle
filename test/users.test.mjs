@@ -40,7 +40,7 @@ test('實際 HTTP API 隔離使用者、阻擋非管理者及跨帳號修改，�
  Object.assign(process.env,env);
  const c=googleConfig(env),legacy=googleConfig({...env,MULTI_USER_ENABLED:'false'});
  assert.equal(googleSession(c,makeSession(legacy,who)),null);
- const mk=name=>({revision:'r',tasks:[{id:'1',name,category:'other',interval:1,unit:'day',mode:'completion',due:'2026-12-21',anchorDay:21}],history:[],subscriptions:[],logs:[],_rows:1});
+ const mk=name=>({revision:'r',tasks:[{id:'1',name,category:'other',interval:1,unit:'day',mode:'completion',due:'2020-12-21',anchorDay:21}],history:[],subscriptions:[],logs:[],_rows:1});
  const tables=new Map([['LifeCycleUsers',encodeUsers(users)],[OWNER_TAB,encodeRows(mk('owner private'))],[u.tab,encodeRows(mk('friend private'))]]);
  const original=global.fetch;
  global.fetch=async(url,opt={})=>{
@@ -73,7 +73,26 @@ test('實際 HTTP API 隔離使用者、阻擋非管理者及跨帳號修改，�
   assert.equal((await call(friend,u.id,'/api/cloud/state','PUT',{...mk('friend changed'),revision:'r',tab:OWNER_TAB})).status,200);
   assert.equal(decodeRows(tables.get(OWNER_TAB)).tasks[0].name,'owner private');
   assert.equal(decodeRows(tables.get(u.tab)).tasks[0].name,'friend changed');
+  const shortcut=(token,method='GET',query='')=>original(base+'/api/shortcut/today'+query,{method,headers:{Authorization:'Bearer '+token}});
+  assert.equal((await shortcut('invalid')).status,401);
+  assert.equal((await call(friend,'owner','/api/shortcut/key','POST')).status,401);
+  const issued=await call(friend,u.id,'/api/shortcut/key','POST');assert.equal(issued.status,200);
+  const {token}=await issued.json();
+  assert.equal(JSON.stringify(tables.get(u.tab)).includes(token),false);
+  assert.equal((await call(friend,u.id,'/api/cloud/state')).status,200);
+  const stateView=await (await call(friend,u.id,'/api/cloud/state')).json();assert.equal(Object.hasOwn(stateView,'shortcut'),false);
+  const due=await shortcut(token,'GET','?account=owner');assert.equal(due.status,200);
+  const summary=await due.json();assert.match(summary.notes,/friend changed/);assert.doesNotMatch(summary.notes,/owner private/);
+  assert.equal((await shortcut(token,'PUT')).status,405);
+  assert.equal((await original(base+'/api/cloud/state',{headers:{Authorization:'Bearer '+token,'X-LifeCycle-Account':u.id}})).status,401);
+  const rotated=await (await call(friend,u.id,'/api/shortcut/key','POST')).json();
+  assert.equal((await shortcut(token)).status,401);
+  assert.equal((await shortcut(rotated.token)).status,200);
+  assert.equal((await call(friend,u.id,'/api/shortcut/key','DELETE')).status,200);
+  assert.equal((await shortcut(rotated.token)).status,401);
+  const last=await (await call(friend,u.id,'/api/shortcut/key','POST')).json();
   assert.equal((await call(who,'owner','/api/admin/users','PUT',{id:u.id,active:false})).status,200);
+  assert.equal((await shortcut(last.token)).status,401);
   assert.equal((await call(friend,u.id,'/api/cloud/state')).status,401);
   assert.equal((await call(who,'owner','/api/admin/users','PUT',{id:'owner',active:false})).status,400);
   const inv=await call(who,'owner','/api/admin/users','POST',{email:'new@example.com'});assert.equal(inv.status,200);assert.equal((await inv.json()).users.length,3);

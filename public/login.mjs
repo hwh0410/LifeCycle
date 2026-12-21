@@ -13,6 +13,7 @@ try{
      try{const scoped=key+':owner',old=localStorage.getItem(key);if(localStorage.getItem(scoped)===null&&old!==null)localStorage.setItem(scoped,old);}catch{}
     }
    }
+   await import('./shortcut-ui.mjs').catch(()=>{});
    if(a.admin){document.getElementById('admin-nav').hidden=false;await import('./admin.mjs');}
   }
   await import('./app.mjs');
