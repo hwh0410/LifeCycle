@@ -4,14 +4,22 @@ import { timingSafeEqual, createHash } from 'node:crypto';
 import webpush from 'web-push';
 import {cloudConfigured,loadState,saveState,exclusive,publicState,replaceData,deviceId,sessionToken,verifySession,verifyScheduler,runReminder} from './cloud.mjs';
 
+import {googleConfig,cookieValue,loginCookie,stateCookie,cookie as authCookie,googleSession,startGoogle,finishGoogle} from './auth.mjs';
 const env=process.env;
+const google=googleConfig(env);
+const session=req=>googleSession(google,cookieValue(req,loginCookie));
+const legacyCookie=req=>cookieValue(req,'lc_session');
+const authorized=req=>google.enabled?Boolean(session(req)):verifySession(legacyCookie(req),env.TEST_ACCESS_TOKEN);
+const sameOrigin=req=>req.headers.origin==='https://'+req.headers.host||env.NODE_ENV==='test';
+function redirect(res,url){res.writeHead(303,{'Location':url,'Cache-Control':'no-store'});res.end();}
+
 const configured=Boolean(env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT&&env.TEST_ACCESS_TOKEN?.length>=24);
 if(configured) webpush.setVapidDetails(env.VAPID_SUBJECT,env.VAPID_PUBLIC_KEY,env.VAPID_PRIVATE_KEY);
-const files={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/cycles.mjs':'cycles.mjs','/cloud-ui.mjs':'cloud-ui.mjs','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/apple-touch-icon.png':'apple-touch-icon.png'};
+const files={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/login.mjs':'login.mjs','/cycles.mjs':'cycles.mjs','/cloud-ui.mjs':'cloud-ui.mjs','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/apple-touch-icon.png':'apple-touch-icon.png'};
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',mjs:'text/javascript; charset=utf-8',js:'text/javascript; charset=utf-8',webmanifest:'application/manifest+json',png:'image/png'};
 const hash=v=>createHash('sha256').update(v).digest();
 const auth=v=>configured&&typeof v==='string'&&timingSafeEqual(hash(v),hash(env.TEST_ACCESS_TOKEN));
-let windowStart=Date.now(), attempts=0;
+let windowStart=Date.now(), attempts=0, loginWindow=Date.now(), loginFailures=0;
 function json(res,code,data){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
 async function body(req,max=10000){let result='';for await(const chunk of req){result+=chunk;if(Buffer.byteLength(result)>max)throw Error('size');}return JSON.parse(result);}
 export function validSubscription(sub){
@@ -26,7 +34,28 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   const path=new URL(req.url,'http://localhost').pathname;
-  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.2.0',pushConfigured:configured,cloudConfigured:cloudConfigured()});
+  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.3.0',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready});
+  if(req.method==='GET'&&path==='/api/auth/status'){
+   const user=session(req);return json(res,200,{mode:google.enabled?'google':'legacy',ready:google.ready,authenticated:!!user,email:user?.email||null});
+  }
+  if(req.method==='GET'&&path==='/auth/google/start'){
+   if(!google.ready)return redirect(res,'/?login=configuration');
+   const start=startGoogle(google);res.setHeader('Set-Cookie',authCookie(stateCookie,start.value,600));return redirect(res,start.url);
+  }
+  if(req.method==='GET'&&path==='/auth/google/callback'){
+   res.setHeader('Set-Cookie',authCookie(stateCookie,'',0));
+   try{const params=new URL(req.url,'https://lifecycle-pwa.onrender.com').searchParams;
+    const value=await finishGoogle(google,cookieValue(req,stateCookie),params);
+    res.setHeader('Set-Cookie',[authCookie(stateCookie,'',0),authCookie(loginCookie,value,2592000),'lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
+    return redirect(res,'/');
+   }catch{return redirect(res,'/?login=denied');}
+  }
+  if(req.method==='POST'&&path==='/api/auth/logout'){
+   if(!sameOrigin(req))return json(res,403,{error:'來源驗證失敗'});
+   res.setHeader('Set-Cookie',[authCookie(loginCookie,'',0),'lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
+   return json(res,200,{ok:true});
+  }
+  if(google.enabled&&path==='/api/push/config'&&!authorized(req))return json(res,401,{error:'請先使用 Google 帳號登入'});
   if(req.method==='GET'&&path==='/api/push/config')return json(res,200,{configured,cloudConfigured:cloudConfigured(),publicKey:configured?env.VAPID_PUBLIC_KEY:null});
   if(path.startsWith('/api/cloud/')||path==='/api/scheduler/run'){
     try{
@@ -37,16 +66,18 @@ const server=http.createServer(async(req,res)=>{
       const result=await exclusive(()=>runReminder({dryRun:d.dryRun===true,send:(sub,payload)=>webpush.sendNotification(sub,JSON.stringify(payload),{TTL:3600,urgency:'normal',timeout:10000})}));
       return json(res,200,result);
      }
-     if(req.method!=='GET'&&req.headers.origin!==('https://'+req.headers.host)&&!(process.env.NODE_ENV==='test'))return json(res,403,{error:'來源驗證失敗'});
-     const cookie=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('lc_session='))?.slice(11)||'';
+     if(req.method!=='GET'&&!sameOrigin(req))return json(res,403,{error:'來源驗證失敗'});
      if(path==='/api/cloud/connect'&&req.method==='POST'){
-      if(!auth((req.headers.authorization||'').replace(/^Bearer /,'')))return json(res,401,{error:'通行碼不正確'});
+      if(google.enabled)return json(res,403,{error:'個人通行碼登入已停用，請使用 Google 帳號'});
+      if(Date.now()-loginWindow>=60000){loginWindow=Date.now();loginFailures=0;}
+      if(loginFailures>=10)return json(res,429,{error:'登入嘗試過多，請稍後再試'});
+      if(!auth((req.headers.authorization||'').replace(/^Bearer /,''))){loginFailures++;return json(res,401,{error:'通行碼不正確'});}
       const state=await exclusive(loadState);
       res.setHeader('Set-Cookie','lc_session='+sessionToken(env.TEST_ACCESS_TOKEN)+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000');
       return json(res,200,publicState(state));
      }
-     if(!verifySession(cookie,env.TEST_ACCESS_TOKEN))return json(res,401,{error:'請先連接雲端'});
-     if(path==='/api/cloud/disconnect'&&req.method==='POST'){res.setHeader('Set-Cookie','lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');return json(res,200,{ok:true});}
+     if(!authorized(req))return json(res,401,{error:'請先連接雲端'});
+     if(path==='/api/cloud/disconnect'&&req.method==='POST'){if(google.enabled)return json(res,403,{error:'請使用帳號登出'});res.setHeader('Set-Cookie','lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');return json(res,200,{ok:true});}
      if(path==='/api/cloud/state'&&req.method==='GET')return json(res,200,publicState(await exclusive(loadState)));
      if(path==='/api/cloud/state'&&req.method==='PUT'){
       const d=await body(req,2000000);
@@ -63,7 +94,8 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method==='POST'&&path==='/api/push/test'){
     if(!configured)return json(res,503,{error:'推播尚未設定'});
-    if(!auth((req.headers.authorization||'').replace(/^Bearer /,'')))return json(res,401,{error:'測試通行碼不正確'});
+    if(!sameOrigin(req))return json(res,403,{error:'來源驗證失敗'});
+    if(google.enabled?!authorized(req):!auth((req.headers.authorization||'').replace(/^Bearer /,'')))return json(res,401,{error:'未授權推播測試'});
     if(Date.now()-windowStart>=60000){windowStart=Date.now();attempts=0;}
     if(++attempts>5)return json(res,429,{error:'測試過於頻繁，請稍後再試'});
     let sub;try{sub=(await body(req)).subscription;}catch{return json(res,400,{error:'資料格式錯誤'});}
@@ -76,4 +108,5 @@ const server=http.createServer(async(req,res)=>{
   if(req.method!=='GET'||!files[path])return json(res,404,{error:'Not found'});
   try{const name=files[path];const data=await readFile(new URL('./public/'+name,import.meta.url));res.writeHead(200,{'Content-Type':types[name.split('.').pop()],'Cache-Control':'no-cache'});res.end(data);}catch{json(res,500,{error:'Asset unavailable'});}
 });
+export {server};
 if(process.env.NODE_ENV!=='test')server.listen(Number(env.PORT||8080),'0.0.0.0',()=>console.log('LifeCycle ready; push configured:',configured));

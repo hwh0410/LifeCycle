@@ -15,7 +15,7 @@ export function initCloud({getData,setData,toast}){
  const equal=(a,b)=>JSON.stringify(a.tasks)===JSON.stringify(b.tasks)&&JSON.stringify(a.history)===JSON.stringify(b.history);
  const snapshot=s=>({tasks:s.tasks,history:s.history});
  const updateMeta=(rev,dirty)=>{meta={revision:rev,dirty,linked:true};persist();};
- function fail(e){if(e.status===401){connected=false;buttons();}note(e.message+' 本機任務仍保留。');}
+ function fail(e){if(e.status===401){connected=false;buttons();if(document.body.classList.contains('google-mode'))location.replace('/');}note(e.message+' 本機任務仍保留。');}
  async function refreshRemote(){remote=await api('state');connected=true;buttons();return remote;}
  async function upload(){
   if(!remote)throw Error('請先連接雲端');
@@ -45,6 +45,6 @@ export function initCloud({getData,setData,toast}){
  $('cloud-disconnect').onclick=action(async()=>{if(!confirm('登出後不再同步任務。若要停止每日通知，請先停用本裝置提醒。確定登出？'))return;await api('disconnect','POST',{});meta={revision:null,dirty:false,linked:false};persist();connected=false;buttons();note('已登出；本機資料保留。');});
  // Linked devices automatically upload after edits and refresh when opened. No background polling.
  function changed(){if(!meta.linked)return;meta.dirty=true;persist();enqueue(sync).catch(fail);}
- if(meta.linked){enqueue(sync).catch(fail);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')enqueue(sync).catch(fail);});}
+ if(meta.linked||document.body.classList.contains('google-mode')){enqueue(sync).catch(fail);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')enqueue(sync).catch(fail);});}
  return {changed,removeDevice};
 }

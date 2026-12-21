@@ -41,3 +41,24 @@ reminders.yml 的時間為 UTC 22:50、23:15，即台灣翌日 06:50、07:15。�
 使用 GitHub OIDC 驗證特定 repo、main、workflow 及 event，無需把 VAPID 或服務帳戶私鑰放進 GitHub。可在 Actions 內手動 Run workflow（dry_run=true），僅檢查不發送；若 Google Sheets 尚未配置，排程會安全略過。GitHub 公開 repo 60 天沒有活動可能停用排程，須定期查看 Actions；免費排程會延遲或略過，無法保證準時。
 
 此版本尚未含原生鬧鐘、個別提醒時間、延後任務及 Google OAuth 登入。
+
+## V0.3 Google 帳號登入
+
+目前的部署預設維持 V0.2 個人通行碼模式，直到管理者明確設定
+`GOOGLE_LOGIN_ENABLED=true`。先建立 Google Auth Platform 的 Web application
+OAuth client，授權重新導向 URI 必須是
+`https://lifecycle-pwa.onrender.com/auth/google/callback`。
+若 Google 同意畫面仍在測試模式，請加入實際使用者為測試使用者。
+在 Render Environment 一次設定以下變數並部署：
+
+- `GOOGLE_OAUTH_CLIENT_ID`：OAuth Client ID
+- `GOOGLE_OAUTH_CLIENT_SECRET`：OAuth Client Secret（秘密，不可提交 GitHub）
+- `GOOGLE_ALLOWED_EMAILS`：允許帳號，以逗號分隔
+- `GOOGLE_LOGIN_ENABLED=true`：完成以上設定才啟用
+
+登入只請求 openid/email；服務帳戶仍單獨存取既有 Sheets。啟用後舊通行碼不再能登入、
+讀寫雲端或測試遠端通知，舊雲端 cookie 亦失效。登入使用 OAuth authorization code、
+state、PKCE、Google UserInfo 的 verified email、簽章 HttpOnly Secure cookie；Google
+access token 不儲存。登出會清除本機登入 cookie，不刪除任務或停止已登記的每日提醒。
+保留原本的 TEST_ACCESS_TOKEN 及 VAPID / Sheets 設定，避免影響既有排程。
+目前需連線驗證登入才能開啟介面。Google 登入在 iPhone 主畫面 PWA 的實際跳轉流程需要真機驗收。
