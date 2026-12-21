@@ -6,3 +6,8 @@ body.locked main,body.locked nav{display:none!important}
 .google-signin{display:block;padding:15px;border-radius:12px;background:#fff;color:#1f2937;border:1px solid #cbd5e1;text-decoration:none;font-weight:600;margin:16px 0}
 .google-signin[hidden],.login-panel[hidden]{display:none!important}
 .google-only{display:none}body.google-mode .google-only{display:block}body.google-mode .legacy-only,body.google-mode #cloud-disconnect{display:none!important}
+
+nav button[hidden]{display:none!important}
+.admin-user{display:flex;align-items:center;gap:12px}
+.admin-user .task-body{min-width:0;overflow-wrap:anywhere}
+.admin-user .task-complete{flex:none;white-space:nowrap}

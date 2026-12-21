@@ -62,3 +62,23 @@ state、PKCE、Google UserInfo 的 verified email、簽章 HttpOnly Secure cooki
 access token 不儲存。登出會清除本機登入 cookie，不刪除任務或停止已登記的每日提醒。
 保留原本的 TEST_ACCESS_TOKEN 及 VAPID / Sheets 設定，避免影響既有排程。
 目前需連線驗證登入才能開啟介面。Google 登入在 iPhone 主畫面 PWA 的實際跳轉流程需要真機驗收。
+
+## V0.4 多使用者與邀請制
+
+設定 Render `GOOGLE_ADMIN_EMAIL` 為唯一管理者 Google 帳號，並設定
+`MULTI_USER_ENABLED=true`（原本 `GOOGLE_LOGIN_ENABLED=true` 及 OAuth、VAPID、Sheets 設定保留）。
+啟用後 V0.3 session 失效，請重新使用 Google 登入。原本的 `LifeCycleState`
+直接成為管理者專屬資料表，不搬移、不清空；首次登入或排程自動建立 `LifeCycleUsers`
+帳號清單。管理者透過 App 管理頁新增 Email，其他人只能使用受邀帳號；
+第一次登入綁定 Google 固定 sub，首次雲端讀取建立獨立 LC_ 帳號頁籤。
+禁止管理者在 App 內讀寫別人的任務或停用自己。停用帳號即拒絕後端 API 並跳過推播，
+資料保留，重新啟用可恢復使用。每個帳號的本機資料、版本及備份分隔；
+同瀏覽器切換時後端要求帳號 ID 配合已驗證 session，避免舊頁面覆寫另一帳號。
+首次管理者登入時只在新命名空間不存在時複製原先本機資料及同步資訊。
+登出會停止本裝置每日推播（其他裝置及任務不受影響）；切換帳號後請重新登記。
+若同一 push endpoint 已綁定 另一帳號，須先解除舊綁定或重新訂閱，拒絕重複登記。
+目前限小型家庭版 20 個帳號（包含管理者及停用帳號）；排程逐帳號計算、去重及傳送，不在
+GitHub Actions 日誌輸出任務內容或 Email。試算表仍由擁有者持有，不能分享給一般使用者；
+擁有者可看到資料，帳號隔離由後端實作。不要直接編輯程式頁籤。
+OAuth consent screen 若為測試模式，可能仍需要在 Google Cloud 新增測試使用者。
+此版應用程式層級隔離不等於共用手機上的加密儲存；請勿將已解鎖的裝置交給他人。

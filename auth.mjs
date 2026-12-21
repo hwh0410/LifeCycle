@@ -13,19 +13,20 @@ export function googleConfig(env=process.env){
  const enabled=env.GOOGLE_LOGIN_ENABLED==='true';
  const allowed=new Set((env.GOOGLE_ALLOWED_EMAILS||'').split(',').map(v=>v.trim().toLowerCase()).filter(Boolean));
  const clientId=env.GOOGLE_OAUTH_CLIENT_ID||'',secret=env.GOOGLE_OAUTH_CLIENT_SECRET||'';
- return {enabled,ready:enabled&&!!clientId&&secret.length>=16&&allowed.size>0,allowed,clientId,secret,redirect:'https://lifecycle-pwa.onrender.com/auth/google/callback'};
+ const multi=env.MULTI_USER_ENABLED==='true',admin=(env.GOOGLE_ADMIN_EMAIL||'').trim().toLowerCase();
+ return {enabled:enabled||multi,multi,admin,ready:enabled&&!!clientId&&secret.length>=16&&(multi?Boolean(admin):allowed.size>0),allowed,clientId,secret,redirect:'https://lifecycle-pwa.onrender.com/auth/google/callback'};
 }
 export const cookieValue=(req,name)=>(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
 export const loginCookie='__Host-lc_google',stateCookie='__Host-lc_oauth';
 export const cookie=(name,value,seconds)=>name+'='+value+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+seconds;
-const allowed=(c,email)=>typeof email==='string'&&c.allowed.has(email.trim().toLowerCase());
+const allowed=(c,email)=>typeof email==='string'&&email.length<=254&&(c.multi?/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email):c.allowed.has(email.trim().toLowerCase()));
 export function makeSession(c,profile,now=Date.now()){
  if(!c.ready||profile.email_verified!==true||!allowed(c,profile.email)||typeof profile.sub!=='string'||!profile.sub)throw Error('account denied');
- return signed({email:profile.email.toLowerCase(),sub:profile.sub,aud:c.clientId,exp:now+30*86400000},c.secret,'google-session');
+ return signed({email:profile.email.toLowerCase(),sub:profile.sub,aud:c.clientId,exp:now+30*86400000},c.secret,c.multi?'google-multi-session':'google-session');
 }
 export function googleSession(c,value,now=Date.now()){
  if(!c.ready)return null;
- const d=unpack(value,c.secret,'google-session',now);
+ const d=unpack(value,c.secret,c.multi?'google-multi-session':'google-session',now);
  return d&&d.aud===c.clientId&&allowed(c,d.email)&&typeof d.sub==='string'&&d.exp<=now+30*86400000?d:null;
 }
 export function startGoogle(c,now=Date.now()){

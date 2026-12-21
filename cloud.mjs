@@ -21,16 +21,28 @@ async function api(suffix,method='GET',body){
  const r=await fetch(base+suffix,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(25000)});
  if(!r.ok)throw Object.assign(Error('Google Sheets 無法存取（HTTP '+r.status+'），請確認 Sheets API、試算表 ID 與編輯權限。'),{httpStatus:r.status});return r.json();
 }
-const TAB='LifeCycleState',HEADER=['type','id','label','data_json'];
+export const OWNER_TAB='LifeCycleState';
+const HEADER=['type','id','label','data_json'];
 const empty=()=>({revision:'initial',tasks:[],history:[],subscriptions:[],logs:[],_rows:1});
-let initialized=false;
-async function ensure(){
- if(initialized)return;
+const initialized=new Set();
+export function validTab(tab){return tab===OWNER_TAB||tab==='LifeCycleUsers'||/^LC_[a-f0-9]{32}$/.test(tab);}
+export async function ensureTab(tab,columns=4,rows=10000){
+ if(!validTab(tab))throw Error('資料表名稱不正確');
+ if(initialized.has(tab))return;
  const meta=await api('?fields=sheets.properties');
- if(!meta.sheets.some(s=>s.properties.title===TAB)){
-  await api(':batchUpdate','POST',{requests:[{addSheet:{properties:{title:TAB,gridProperties:{rowCount:10000,columnCount:4,frozenRowCount:1}}}}]});
+ if(!meta.sheets.some(s=>s.properties.title===tab)){
+  await api(':batchUpdate','POST',{requests:[{addSheet:{properties:{title:tab,gridProperties:{rowCount:rows,columnCount:columns,frozenRowCount:1}}}}]});
  }
- initialized=true;
+ initialized.add(tab);
+}
+export async function readTable(tab,columns=4,rows=10000){
+ await ensureTab(tab,columns,rows);
+ const last=String.fromCharCode(64+columns);
+ try{const r=await api('/values/'+encodeURIComponent(tab+'!A1:'+last+rows));return r.values||[];}catch(e){initialized.delete(tab);throw e;}
+}
+export async function writeTable(tab,rows){
+ if(!validTab(tab))throw Error('資料表名稱不正確');
+ await api('/values/'+encodeURIComponent(tab+'!A1')+'?valueInputOption=RAW','PUT',{values:rows});
 }
 export function decodeRows(rows){
  if(!rows?.length||!rows[0]?.length)return empty();
@@ -52,8 +64,8 @@ export function encodeRows(s){
  while(rows.length<s._rows) rows.push(['','','','']);
  return rows;
 }
-export async function loadState(){await ensure();try{const r=await api('/values/'+encodeURIComponent(TAB+'!A1:D10000'));return decodeRows(r.values);}catch(e){initialized=false;throw e;}}
-export async function saveState(s){const rows=encodeRows(s);await api('/values/'+encodeURIComponent(TAB+'!A1')+'?valueInputOption=RAW','PUT',{values:rows});s._rows=rows.length;}
+export async function loadState(tab=OWNER_TAB){return decodeRows(await readTable(tab));}
+export async function saveState(s,tab=OWNER_TAB){const rows=encodeRows(s);await writeTable(tab,rows);s._rows=rows.length;}
 let queue=Promise.resolve();
 export function exclusive(fn){const result=queue.then(fn);queue=result.catch(()=>{});return result;}
 export const deviceId=endpoint=>createHash('sha256').update(endpoint).digest('hex');

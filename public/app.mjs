@@ -1,7 +1,9 @@
 import {today,addCycle,daysUntil,nextAfter} from './cycles.mjs';
 import {initCloud} from './cloud-ui.mjs';
 const $=id=>document.getElementById(id);
-const K='lifecycle-v01';
+const account=document.documentElement.dataset.account||'';
+const K='lifecycle-v01'+(account?':'+account:'');
+const accountHeaders=()=>account?{'X-LifeCycle-Account':account}:{};
 let data={tasks:[],history:[]};try{const saved=JSON.parse(localStorage.getItem(K));if(saved&&Array.isArray(saved.tasks)&&Array.isArray(saved.history))data=saved;}catch{}
 let editing=null,toastTimer,reg=null,config=null;
 const icons={vehicle:'🛵',home:'🏠',personal:'👤',other:'📋'},units={day:'天',week:'週',month:'個月',year:'年'};
@@ -34,11 +36,11 @@ function keyBytes(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/
 async function refresh(){
  $('install-status').textContent=installed()?'✓ 已以獨立 App 開啟':'目前由瀏覽器開啟';
  if(!supported()){status('此環境尚不支援 Web Push。iPhone 請先加入主畫面。');for(const id of ['enable','local','remote','unsubscribe'])$(id).disabled=true;return;}
- try{reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();const res=await fetch('./api/push/config',{cache:'no-store',signal:AbortSignal.timeout(90000)});config=await res.json();status('通知權限：'+Notification.permission+'\n裝置訂閱：'+(sub?'已訂閱':'尚未訂閱')+'\n遠端服務：'+(config.configured?'可用':'尚未設定'));$('remote').disabled=!config.configured||!sub;$('unsubscribe').disabled=!sub;}catch{status('無法讀取遠端服務；本機功能仍可使用。');$('remote').disabled=true;}
+ try{reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();const res=await fetch('./api/push/config',{headers:accountHeaders(),cache:'no-store',signal:AbortSignal.timeout(90000)});config=await res.json();status('通知權限：'+Notification.permission+'\n裝置訂閱：'+(sub?'已訂閱':'尚未訂閱')+'\n遠端服務：'+(config.configured?'可用':'尚未設定'));$('remote').disabled=!config.configured||!sub;$('unsubscribe').disabled=!sub;}catch{status('無法讀取遠端服務；本機功能仍可使用。');$('remote').disabled=true;}
 }
 $('enable').onclick=async()=>{try{if(!supported())return;const p=await Notification.requestPermission();if(p!=='granted'){status('通知未授權；請檢查系統通知設定。');return;}reg=await navigator.serviceWorker.ready;if(config?.configured&&!await reg.pushManager.getSubscription()){await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(config.publicKey)});}await refresh();}catch(e){status('訂閱失敗：'+e.message);}};
 $('local').onclick=async()=>{try{if(Notification.permission!=='granted')return status('請先允許通知');reg=await navigator.serviceWorker.ready;await reg.showNotification('LifeCycle 本機測試',{body:'此通知由本機 Service Worker 顯示，並非遠端推播。',icon:'./icon-192.png'});status('本機通知已要求顯示，請檢查通知中心。');}catch(e){status(e.message);}};
-$('remote').onclick=async()=>{const b=$('remote');b.disabled=true;try{const sub=await reg.pushManager.getSubscription(),token=$('token').value;if(!sub||(!document.body.classList.contains('google-mode')&&!token))throw Error('請先訂閱並登入或填入通行碼');const res=await fetch('./api/push/test',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({subscription:sub}),signal:AbortSignal.timeout(90000)});const out=await res.json();if(!res.ok)throw Error(out.error+(out.status?' ('+out.status+')':''));$('token').value='';status('推播服務已接受（HTTP '+out.status+'）。請查看手機通知中心；這不等於已確認送達。');}catch(e){status('遠端測試失敗：'+e.message);}finally{b.disabled=false;}};
+$('remote').onclick=async()=>{const b=$('remote');b.disabled=true;try{const sub=await reg.pushManager.getSubscription(),token=$('token').value;if(!sub||(!document.body.classList.contains('google-mode')&&!token))throw Error('請先訂閱並登入或填入通行碼');const res=await fetch('./api/push/test',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...accountHeaders()},body:JSON.stringify({subscription:sub}),signal:AbortSignal.timeout(90000)});const out=await res.json();if(!res.ok)throw Error(out.error+(out.status?' ('+out.status+')':''));$('token').value='';status('推播服務已接受（HTTP '+out.status+'）。請查看手機通知中心；這不等於已確認送達。');}catch(e){status('遠端測試失敗：'+e.message);}finally{b.disabled=false;}};
 $('unsubscribe').onclick=async()=>{try{const sub=await reg.pushManager.getSubscription();if(sub){await cloud.removeDevice(sub.endpoint);await sub.unsubscribe();}await refresh();}catch(e){status(e.message);}};
 const cloud=initCloud({getData:()=>data,setData:d=>{data=d;localStorage.setItem(K,JSON.stringify(data));render();},toast});
 render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(e=>status('Service Worker 安裝失敗：'+e.message));window.addEventListener('pageshow',render);

@@ -2,20 +2,29 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import webpush from 'web-push';
-import {cloudConfigured,loadState,saveState,exclusive,publicState,replaceData,deviceId,sessionToken,verifySession,verifyScheduler,runReminder} from './cloud.mjs';
+import {cloudConfigured,loadState,saveState,exclusive,publicState,replaceData,deviceId,sessionToken,verifySession,verifyScheduler,runReminder,OWNER_TAB} from './cloud.mjs';
 
 import {googleConfig,cookieValue,loginCookie,stateCookie,cookie as authCookie,googleSession,startGoogle,finishGoogle} from './auth.mjs';
+import {getUsers,saveUsers,claimUser,resolveUser,inviteUser,setUserActive,publicUser,runAllReminders} from './users.mjs';
 const env=process.env;
 const google=googleConfig(env);
 const session=req=>googleSession(google,cookieValue(req,loginCookie));
 const legacyCookie=req=>cookieValue(req,'lc_session');
 const authorized=req=>google.enabled?Boolean(session(req)):verifySession(legacyCookie(req),env.TEST_ACCESS_TOKEN);
+async function account(req,checkHeader=true){
+ if(!authorized(req))return null;
+ if(!google.multi)return {id:'legacy',tab:OWNER_TAB,role:'admin'};
+ const actor=resolveUser(await getUsers(google.admin),session(req));
+ return actor&&(!checkHeader||req.headers['x-lifecycle-account']===actor.id)?actor:null;
+}
+const sender=(sub,payload)=>webpush.sendNotification(sub,JSON.stringify(payload),{TTL:3600,urgency:'normal',timeout:10000});
+
 const sameOrigin=req=>req.headers.origin==='https://'+req.headers.host||env.NODE_ENV==='test';
 function redirect(res,url){res.writeHead(303,{'Location':url,'Cache-Control':'no-store'});res.end();}
 
 const configured=Boolean(env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT&&env.TEST_ACCESS_TOKEN?.length>=24);
 if(configured) webpush.setVapidDetails(env.VAPID_SUBJECT,env.VAPID_PUBLIC_KEY,env.VAPID_PRIVATE_KEY);
-const files={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/login.mjs':'login.mjs','/cycles.mjs':'cycles.mjs','/cloud-ui.mjs':'cloud-ui.mjs','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/apple-touch-icon.png':'apple-touch-icon.png'};
+const files={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/login.mjs':'login.mjs','/admin.mjs':'admin.mjs','/cycles.mjs':'cycles.mjs','/cloud-ui.mjs':'cloud-ui.mjs','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/apple-touch-icon.png':'apple-touch-icon.png'};
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',mjs:'text/javascript; charset=utf-8',js:'text/javascript; charset=utf-8',webmanifest:'application/manifest+json',png:'image/png'};
 const hash=v=>createHash('sha256').update(v).digest();
 const auth=v=>configured&&typeof v==='string'&&timingSafeEqual(hash(v),hash(env.TEST_ACCESS_TOKEN));
@@ -34,9 +43,12 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   const path=new URL(req.url,'http://localhost').pathname;
-  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.3.0',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready});
+  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.4.0',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
   if(req.method==='GET'&&path==='/api/auth/status'){
-   const user=session(req);return json(res,200,{mode:google.enabled?'google':'legacy',ready:google.ready,authenticated:!!user,email:user?.email||null});
+   try{
+    const user=session(req),actor=user&&google.multi?await exclusive(()=>account(req,false)):null;
+    return json(res,200,{mode:google.enabled?'google':'legacy',multi:google.multi,ready:google.ready,authenticated:google.multi?!!actor:!!user,email:(google.multi?actor?.email:user?.email)||null,accountId:actor?.id||null,admin:actor?.role==='admin'});
+   }catch{return json(res,503,{error:'無法確認登入狀態，請稍後重試'});}
   }
   if(req.method==='GET'&&path==='/auth/google/start'){
    if(!google.ready)return redirect(res,'/?login=configuration');
@@ -46,24 +58,59 @@ const server=http.createServer(async(req,res)=>{
    res.setHeader('Set-Cookie',authCookie(stateCookie,'',0));
    try{const params=new URL(req.url,'https://lifecycle-pwa.onrender.com').searchParams;
     const value=await finishGoogle(google,cookieValue(req,stateCookie),params);
+    if(google.multi){
+     const profile=googleSession(google,value);
+     const allowed=await exclusive(async()=>{const users=await getUsers(google.admin),claim=claimUser(users,profile);if(!claim)return false;if(claim.changed)await saveUsers(users);return true;});
+     if(!allowed)return redirect(res,'/?login=denied');
+    }
     res.setHeader('Set-Cookie',[authCookie(stateCookie,'',0),authCookie(loginCookie,value,2592000),'lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
     return redirect(res,'/');
    }catch{return redirect(res,'/?login=denied');}
   }
   if(req.method==='POST'&&path==='/api/auth/logout'){
    if(!sameOrigin(req))return json(res,403,{error:'來源驗證失敗'});
-   res.setHeader('Set-Cookie',[authCookie(loginCookie,'',0),'lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
-   return json(res,200,{ok:true});
+   try{
+    if(google.multi&&session(req)){
+     const d=await body(req);
+     const result=await exclusive(async()=>{const actor=await account(req);if(!actor)return false;
+      if(typeof d.endpoint==='string'&&d.endpoint){const state=await loadState(actor.tab);const id=deviceId(d.endpoint);if(state.subscriptions.some(x=>x.id===id)){state.subscriptions=state.subscriptions.filter(x=>x.id!==id);await saveState(state,actor.tab);}}
+      return true;
+     });if(!result)return json(res,401,{error:'帳號已變更或停用，請重新載入'});
+    }
+    res.setHeader('Set-Cookie',[authCookie(loginCookie,'',0),'lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0']);
+    return json(res,200,{ok:true});
+   }catch{return json(res,502,{error:'無法安全登出，請稍後再試'});}
   }
-  if(google.enabled&&path==='/api/push/config'&&!authorized(req))return json(res,401,{error:'請先使用 Google 帳號登入'});
-  if(req.method==='GET'&&path==='/api/push/config')return json(res,200,{configured,cloudConfigured:cloudConfigured(),publicKey:configured?env.VAPID_PUBLIC_KEY:null});
+  if(path==='/api/admin/users'){
+   if(!google.multi)return json(res,404,{error:'管理功能尚未開啟'});
+   if(req.method!=='GET'&&!sameOrigin(req))return json(res,403,{error:'來源驗證失敗'});
+   try{
+    const d=req.method==='GET'?null:await body(req);
+    return await exclusive(async()=>{
+     const actor=await account(req);if(actor?.role!=='admin')return json(res,403,{error:'僅管理者可操作'});
+     const users=await getUsers(google.admin);
+     try{
+      if(req.method==='POST'){inviteUser(users,d.email);await saveUsers(users);}
+      else if(req.method==='PUT'){setUserActive(users,d.id,d.active);await saveUsers(users);}
+      else if(req.method!=='GET')return json(res,405,{error:'Method not allowed'});
+     }catch(e){return json(res,400,{error:e.message?.startsWith('Google')?'資料儲存失敗，請重新整理確認':e.message});}
+     return json(res,200,{users:users.map(publicUser)});
+    });
+   }catch{return json(res,502,{error:'無法讀取使用者清單'});}
+  }
+  if(req.method==='GET'&&path==='/api/push/config'){
+   try{if(google.enabled&&!await exclusive(()=>account(req)))return json(res,401,{error:'請先使用 Google 帳號登入'});}
+   catch{return json(res,503,{error:'無法確認帳號'});}
+   return json(res,200,{configured,cloudConfigured:cloudConfigured(),publicKey:configured?env.VAPID_PUBLIC_KEY:null});
+  }
   if(path.startsWith('/api/cloud/')||path==='/api/scheduler/run'){
     try{
      if(!cloudConfigured())return json(res,503,{error:'雲端尚未設定：請設定 Google Sheets 服務帳戶。'});
      if(path==='/api/scheduler/run'&&req.method==='POST'){
       if(!await verifyScheduler((req.headers.authorization||'').replace(/^Bearer /,'')))return json(res,401,{error:'未授權排程執行'});
       const d=await body(req);
-      const result=await exclusive(()=>runReminder({dryRun:d.dryRun===true,send:(sub,payload)=>webpush.sendNotification(sub,JSON.stringify(payload),{TTL:3600,urgency:'normal',timeout:10000})}));
+      if(google.multi&&!google.ready)return json(res,503,{error:'多使用者設定尚未完整'});
+      const result=await exclusive(async()=>google.multi?runAllReminders(await getUsers(google.admin),{dryRun:d.dryRun===true,send:sender}):runReminder({dryRun:d.dryRun===true,send:sender}));
       return json(res,200,result);
      }
      if(req.method!=='GET'&&!sameOrigin(req))return json(res,403,{error:'來源驗證失敗'});
@@ -76,26 +123,39 @@ const server=http.createServer(async(req,res)=>{
       res.setHeader('Set-Cookie','lc_session='+sessionToken(env.TEST_ACCESS_TOKEN)+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000');
       return json(res,200,publicState(state));
      }
-     if(!authorized(req))return json(res,401,{error:'請先連接雲端'});
-     if(path==='/api/cloud/disconnect'&&req.method==='POST'){if(google.enabled)return json(res,403,{error:'請使用帳號登出'});res.setHeader('Set-Cookie','lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');return json(res,200,{ok:true});}
-     if(path==='/api/cloud/state'&&req.method==='GET')return json(res,200,publicState(await exclusive(loadState)));
-     if(path==='/api/cloud/state'&&req.method==='PUT'){
-      const d=await body(req,2000000);
-      return await exclusive(async()=>{const s=await loadState();if(d.revision!==s.revision)return json(res,409,{error:'雲端版本已更新，請先選擇保留哪一份資料。'});replaceData(s,d);await saveState(s);return json(res,200,publicState(s));});
-     }
-     if(path==='/api/cloud/device'&&['POST','DELETE'].includes(req.method)){
-      const d=await body(req);return await exclusive(async()=>{const s=await loadState();
-       if(req.method==='POST'){if(!validSubscription(d.subscription))return json(res,400,{error:'推播訂閱格式不正確'});const id=deviceId(d.subscription.endpoint);s.subscriptions=s.subscriptions.filter(x=>x.id!==id);if(s.subscriptions.length>=10)return json(res,400,{error:'裝置數量超過上限'});s.subscriptions.push({id,subscription:d.subscription});}
-       else {if(typeof d.endpoint!=='string')return json(res,400,{error:'缺少裝置識別'});s.subscriptions=s.subscriptions.filter(x=>x.id!==deviceId(d.endpoint));}
-       await saveState(s);return json(res,200,{ok:true,deviceCount:s.subscriptions.length});});
-     }
-     return json(res,404,{error:'Not found'});
+     if(path==='/api/cloud/disconnect'&&req.method==='POST'){if(google.enabled)return json(res,403,{error:'請使用帳號登出'});if(!authorized(req))return json(res,401,{error:'請先連接雲端'});res.setHeader('Set-Cookie','lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');return json(res,200,{ok:true});}
+     const d=req.method==='GET'?null:await body(req,path==='/api/cloud/state'?2000000:10000);
+     return await exclusive(async()=>{
+      const actor=await account(req);if(!actor)return json(res,401,{error:'請重新登入或確認目前帳號'});
+      const tab=actor.tab;
+      if(path==='/api/cloud/state'&&req.method==='GET')return json(res,200,publicState(await loadState(tab)));
+      if(path==='/api/cloud/state'&&req.method==='PUT'){
+       const s=await loadState(tab);if(d.revision!==s.revision)return json(res,409,{error:'雲端版本已更新，請先選擇保留哪一份資料。'});replaceData(s,d);await saveState(s,tab);return json(res,200,publicState(s));
+      }
+      if(path==='/api/cloud/device'&&['POST','DELETE'].includes(req.method)){
+       const s=await loadState(tab);
+       if(req.method==='POST'){
+        if(!validSubscription(d.subscription))return json(res,400,{error:'推播訂閱格式不正確'});
+        const id=deviceId(d.subscription.endpoint);
+        if(google.multi){
+         const users=await getUsers(google.admin);
+         for(const other of users.filter(u=>u.id!==actor.id&&(u.role==='admin'||u.sub))){
+          if((await loadState(other.tab)).subscriptions.some(x=>x.id===id))return json(res,409,{error:'此裝置仍登記於另一個帳號；請先停用原帳號提醒或重新訂閱'});
+         }
+        }
+        s.subscriptions=s.subscriptions.filter(x=>x.id!==id);if(s.subscriptions.length>=10)return json(res,400,{error:'裝置數量超過上限'});s.subscriptions.push({id,subscription:d.subscription});
+       }else{if(typeof d.endpoint!=='string')return json(res,400,{error:'缺少裝置識別'});s.subscriptions=s.subscriptions.filter(x=>x.id!==deviceId(d.endpoint));}
+       await saveState(s,tab);return json(res,200,{ok:true,deviceCount:s.subscriptions.length});
+      }
+      return json(res,404,{error:'Not found'});
+     });
+
     }catch(e){return json(res,502,{error:e.message?.startsWith('Google')||e.message?.includes('資料')||e.message?.includes('服務帳戶')?e.message:'雲端操作失敗，請稍後重試'});}
   }
   if(req.method==='POST'&&path==='/api/push/test'){
     if(!configured)return json(res,503,{error:'推播尚未設定'});
     if(!sameOrigin(req))return json(res,403,{error:'來源驗證失敗'});
-    if(google.enabled?!authorized(req):!auth((req.headers.authorization||'').replace(/^Bearer /,'')))return json(res,401,{error:'未授權推播測試'});
+    try{if(google.enabled?!await exclusive(()=>account(req)):!auth((req.headers.authorization||'').replace(/^Bearer /,'')))return json(res,401,{error:'未授權推播測試'});}catch{return json(res,503,{error:'無法確認帳號'});}
     if(Date.now()-windowStart>=60000){windowStart=Date.now();attempts=0;}
     if(++attempts>5)return json(res,429,{error:'測試過於頻繁，請稍後再試'});
     let sub;try{sub=(await body(req)).subscription;}catch{return json(res,400,{error:'資料格式錯誤'});}

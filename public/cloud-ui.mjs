@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),KEY='lifecycle-cloud-meta-v02';
+const $=id=>document.getElementById(id),account=document.documentElement.dataset.account||'',suffix=account?':'+account:'',KEY='lifecycle-cloud-meta-v02'+suffix;
 export function initCloud({getData,setData,toast}){
  let meta={revision:null,dirty:false,linked:false};try{Object.assign(meta,JSON.parse(localStorage.getItem(KEY)||'{}'));}catch{}
  let queue=Promise.resolve(),remote=null,connected=false;
@@ -7,7 +7,7 @@ export function initCloud({getData,setData,toast}){
  function buttons(){for(const id of ['cloud-upload','cloud-download','cloud-sync','device-enable','device-disable','cloud-disconnect'])$(id).hidden=!connected;}
  function enqueue(fn){const p=queue.then(fn);queue=p.catch(()=>{});return p;}
  async function api(path,method='GET',data,token){
-  const headers={};if(data!==undefined)headers['Content-Type']='application/json';if(token)headers.Authorization='Bearer '+token;
+  const headers=account?{'X-LifeCycle-Account':account}:{};if(data!==undefined)headers['Content-Type']='application/json';if(token)headers.Authorization='Bearer '+token;
   const r=await fetch('./api/cloud/'+path,{method,credentials:'same-origin',cache:'no-store',headers,body:data!==undefined?JSON.stringify(data):undefined,signal:AbortSignal.timeout(110000)});
   let d;try{d=await r.json();}catch{throw Error('雲端服務啟動中，請稍後重試。');}
   if(!r.ok)throw Object.assign(Error(d.error||'連線失敗'),{status:r.status});return d;
@@ -25,11 +25,11 @@ export function initCloud({getData,setData,toast}){
   updateMeta(result.revision,!equal(getData(),data));note('✓ 雲端已同步；每日提醒須另登記本裝置');
   if(meta.dirty)enqueue(sync).catch(fail);
  }
- function download(){if(!remote)throw Error('請先連接雲端');localStorage.setItem('lifecycle-local-backup-v02',JSON.stringify(getData()));setData(snapshot(remote));updateMeta(remote.revision,false);note('✓ 已下載雲端資料（原本機資料保留備份）');}
+ function download(){if(!remote)throw Error('請先連接雲端');localStorage.setItem('lifecycle-local-backup-v02'+suffix,JSON.stringify(getData()));setData(snapshot(remote));updateMeta(remote.revision,false);note('✓ 已下載雲端資料（原本機資料保留備份）');}
  async function sync(){
   await refreshRemote();
   if(equal(getData(),remote)){updateMeta(remote.revision,false);note('✓ 本機與雲端一致');return;}
-  if(!meta.linked||!meta.revision){note('本機與雲端內容不同，請選擇上傳本機或下載雲端。');return;}
+  if(!meta.linked||!meta.revision){if(account&&!getData().tasks.length&&!getData().history.length){download();return;}note('本機與雲端內容不同，請選擇上傳本機或下載雲端。');return;}
   if(meta.dirty&&meta.revision===remote.revision){await upload();return;}
   if(!meta.dirty&&meta.revision!==remote.revision){download();return;}
   note('本機與雲端版本衝突，未覆寫任何資料。請確認後選擇保留哪一份。');
