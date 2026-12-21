@@ -95,3 +95,16 @@ OAuth consent screen 若為測試模式，可能仍需要在 Google Cloud 新增
 ## V0.5.1 共用捷徑安裝流程（試用）
 共用捷徑模板位於 `shortcuts/LifeCycle.unsigned.plist`（不含個人資料或金鑰）。Cherri 原始碼及補齊 Reminders 參數的 Python 腳本附於同一資料夾。標準 macOS GitHub Actions 嘗試使用 Apple 官方 Shortcuts CLI 簽署，成功才發布通用安裝檔；若簽署失敗，須由具備 Apple 簽署能力的 Mac 執行，或用現有 iPhone 建立並分享捷徑。安裝按鈕僅在確認正式 release asset 可用時顯示。此模板尚未實機測試。
 首次用戶先建立專用空白「LifeCycle」提醒事項列表，匯入時貼上自己 App 的金鑰；捷徑只尋找該列表中標題以 LifeCycle｜ 開頭且尚未完成的項目，沒有則新增摘要，找到一筆則更新，找到多筆安全停止。只有 API 回傳 status=ready 才更新；不刪除項目，也不將完成狀態寫回 LifeCycle。之後在手機上手動設定每日自動化及鎖屏小工具。分享前請勿填入個人金鑰。
+
+## V0.5.2 亮色介面
+預設使用清爽亮色，不隨裝置深色模式切換；保留個人資料、提醒及安裝識別。首頁待辦狀態採獨立色彩標籤，底部選單改善小螢幕排列。設定將雲端同步及鎖屏整合優先排列。
+
+### 待完成：共用 iPhone 捷徑 Apple 簽署
+V0.5.1 的 macOS GitHub Actions 因未登入 iCloud 而無法簽署，尚未發布安裝檔。下一步是在已登入 iCloud 的 Mac 使用終端機執行：
+```sh
+cd ~/Downloads && \
+curl -fL "https://raw.githubusercontent.com/hwh0410/LifeCycle/dca338c117b3243f78b4f3b83613365a824b05c1/shortcuts/LifeCycle.unsigned.plist" -o LifeCycle.unsigned.plist && \
+plutil -convert binary1 -o LifeCycle.unsigned.shortcut LifeCycle.unsigned.plist && \
+shortcuts sign --mode anyone --input LifeCycle.unsigned.shortcut --output LifeCycle.shortcut
+```
+提供簽署後的 LifeCycle.shortcut（不得包含個人金鑰），後續整合安裝檔並完成 iPhone 實機測試。既有每日推播不受此待辦影響。

@@ -13,7 +13,8 @@ function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=
 function empty(txt){return el('div','empty',txt);}
 function row(t){
  const d=daysUntil(t.due),r=el('article','task'),icon=el('div','task-icon',icons[t.category]||'📋'),body=el('div','task-body');body.tabIndex=0;body.setAttribute('role','button');body.setAttribute('aria-label','編輯 '+t.name);body.onclick=()=>edit(t);body.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();edit(t);}};
- body.append(el('div','task-name',t.name),el('div','task-meta','每 '+t.interval+' '+units[t.unit]+' · '+t.due),el('div','task-state',d<0?'已逾期 '+-d+' 天':d===0?'今日到期':'剩餘 '+d+' 天'));const b=el('button','task-complete','完成');b.onclick=()=>complete(t);r.append(icon,body,b);return r;
+ icon.dataset.category=t.category;
+ body.append(el('div','task-name',t.name),el('div','task-meta','每 '+t.interval+' '+units[t.unit]+' · '+t.due),el('div','task-state'+(d<0?' overdue':d===0?' due':''),d<0?'已逾期 '+-d+' 天':d===0?'今日到期':'剩餘 '+d+' 天'));const b=el('button','task-complete','完成');b.onclick=()=>complete(t);r.append(icon,body,b);return r;
 }
 function render(){
  $('date').textContent=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'long',day:'numeric',weekday:'long'}).format(new Date());
@@ -27,7 +28,7 @@ function complete(t){if(!confirm('確定今天已完成「'+t.name+'」？'))ret
 $('add').onclick=()=>edit();$('close').onclick=()=>$('editor').close();
 $('remove').onclick=()=>{if(confirm('確定刪除這個任務？')){data.tasks=data.tasks.filter(t=>t.id!==editing);save();$('editor').close();}};
 $('task-form').onsubmit=e=>{e.preventDefault();const n=Number($('interval').value),due=$('due-date').value,name=$('name').value.trim();if(!name)return;try{addCycle(due,n,$('unit').value);const old=data.tasks.find(t=>t.id===editing);const t={id:editing||crypto.randomUUID(),name,category:$('category').value,interval:n,unit:$('unit').value,mode:$('mode').value,due,anchorDay:old&&old.due===due?old.anchorDay:Number(due.slice(-2))};if(editing)data.tasks=data.tasks.map(v=>v.id===editing?t:v);else data.tasks.push(t);save();$('editor').close();toast('任務已儲存');}catch(e){toast(e.message);}};
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==b.dataset.page);document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.page==='settings')refresh();});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==b.dataset.page);document.querySelectorAll('nav button').forEach(x=>{x.classList.toggle('active',x===b);if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});window.scrollTo({top:0,behavior:'auto'});if(b.dataset.page==='settings')refresh();});
 $('sample').onclick=()=>{if(!confirm('加入三個示範任務？'))return;for(const [name,category,interval,due] of [['示範：機車換機油','vehicle',60,today()],['示範：更換床單','home',14,today()],['示範：清潔濾網','home',30,addCycle(today(),5,'day')]])data.tasks.push({id:crypto.randomUUID(),name,category,interval,unit:'day',mode:'completion',due,anchorDay:Number(due.slice(-2))});save();toast('已加入示範任務');};
 function status(s){$('push-status').textContent=s;}
 const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
