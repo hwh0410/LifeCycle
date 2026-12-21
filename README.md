@@ -91,3 +91,7 @@ OAuth consent screen 若為測試模式，可能仍需要在 Google Cloud 新增
 
 捷徑使用 GET `https://lifecycle-pwa.onrender.com/api/shortcut/today`，標頭 Authorization: Bearer [個人金鑰]。回傳 JSON 的 ok、date（台灣日期）、title（第一筆最早到期的任務摘要）、notes（所有待辦的文字清單）、dueCount、overdueCount；未授權時拒絕。只有成功時才更新專用 LifeCycle 提醒事項列表內的一筆摘要（標題、備註、今天截止），不得刪除其他列表事項或將原生的完成狀態回寫雲端。沒有待辦時顯示「LifeCycle｜今日無待辦」。詳細的手動捷徑設定流程在 App 設定頁。
 建議每日 07:05 自動化，或另加關閉鬧鐘時執行。原生提醒事項小工具可能依 iOS 版本只能顯示 Today 或少量文字，刷新時間未保證；需實際 iPhone 測試。此版不會自動在 iPhone 安裝捷徑，也不提供原生 WidgetKit 擴充。
+
+## V0.5.1 共用捷徑安裝流程（試用）
+共用捷徑模板位於 `shortcuts/LifeCycle.unsigned.plist`（不含個人資料或金鑰）。Cherri 原始碼及補齊 Reminders 參數的 Python 腳本附於同一資料夾。標準 macOS GitHub Actions 嘗試使用 Apple 官方 Shortcuts CLI 簽署，成功才發布通用安裝檔；若簽署失敗，須由具備 Apple 簽署能力的 Mac 執行，或用現有 iPhone 建立並分享捷徑。安裝按鈕僅在確認正式 release asset 可用時顯示。此模板尚未實機測試。
+首次用戶先建立專用空白「LifeCycle」提醒事項列表，匯入時貼上自己 App 的金鑰；捷徑只尋找該列表中標題以 LifeCycle｜ 開頭且尚未完成的項目，沒有則新增摘要，找到一筆則更新，找到多筆安全停止。只有 API 回傳 status=ready 才更新；不刪除項目，也不將完成狀態寫回 LifeCycle。之後在手機上手動設定每日自動化及鎖屏小工具。分享前請勿填入個人金鑰。

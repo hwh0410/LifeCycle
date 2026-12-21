@@ -15,9 +15,9 @@ test('捷徑回傳台灣今日與逾期，忽略未到期且無待辦顯示空�
  const now=new Date('2026-12-20T16:01:00Z');
  const tasks=[{id:'a',name:'機車換油',due:'2026-12-20'},{id:'b',name:'清理濾芯',due:'2026-12-21'},{id:'c',name:'未來任務',due:'2026-12-22'}];
  const d=shortcutToday({tasks},now);
- assert.equal(d.date,'2026-12-21');assert.equal(d.dueCount,2);assert.equal(d.overdueCount,1);
+ assert.equal(d.status,'ready');assert.match(d.widgetTitle,/^LifeCycle｜今日 2 項/);assert.equal(d.date,'2026-12-21');assert.equal(d.dueCount,2);assert.equal(d.overdueCount,1);
  assert.match(d.title,/機車換油/);assert.match(d.notes,/清理濾芯/);assert.doesNotMatch(d.notes,/未來任務/);
- assert.equal(shortcutToday({tasks:[tasks[2]]},now).title,'LifeCycle｜今日無待辦');
+ assert.equal(shortcutToday({tasks:[tasks[2]]},now).title,'LifeCycle｜今日無待辦');assert.equal(shortcutToday({tasks:[tasks[2]]},now).widgetTitle,'LifeCycle｜今日無待辦');
 });
 test('捷徑授權列讀寫及既有資料同步不覆寫授權，不對雲端讀取 API 暴露',()=>{
  const s=decodeRows([]),{record}=issueShortcut('owner','key');

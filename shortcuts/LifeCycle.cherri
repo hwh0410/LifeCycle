@@ -1,0 +1,30 @@
+#define name LifeCycle 鎖屏同步
+#define color green
+#question key "請貼上 LifeCycle 設定頁產生的個人捷徑金鑰（僅金鑰本身）" "PASTE_PERSONAL_KEY_HERE"
+#include 'actions/web'
+#include 'actions/text'
+const token = text(key)
+const result = downloadURL("https://lifecycle-pwa.onrender.com/api/shortcut/today", {"Authorization": "Bearer {token}"})
+const response = getDictionary(result)
+const state = getValue(response, "status")
+const ok = getText(state)
+if ok != "ready" {
+    stop()
+}
+const title = getValue(response,"widgetTitle")
+const notes = getValue(response,"notes")
+const dueDate = getValue(response,"date")
+const matches = rawAction("is.workflow.actions.filter.reminders", {})
+const n = count(matches)
+if n > 1 {
+    stop()
+}
+if n == 0 {
+    const created = rawAction("is.workflow.actions.addnewreminder", {})
+    const createdDated = rawAction("is.workflow.actions.setters.reminders", {})
+} else {
+    const target = getFirstItem(matches)
+    const editedTitle = rawAction("is.workflow.actions.setters.reminders", {})
+    const editedNotes = rawAction("is.workflow.actions.setters.reminders", {})
+    const editedDate = rawAction("is.workflow.actions.setters.reminders", {})
+}

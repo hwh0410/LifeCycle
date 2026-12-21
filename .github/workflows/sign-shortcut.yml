@@ -1,0 +1,30 @@
+name: Sign LifeCycle shortcut (one-time)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'shortcuts/LifeCycle.unsigned.plist'
+      - '.github/workflows/sign-shortcut.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sign:
+    runs-on: macos-15
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare and sign public generic shortcut
+        run: |
+          plutil -convert binary1 -o "$RUNNER_TEMP/LifeCycle.unsigned.shortcut" shortcuts/LifeCycle.unsigned.plist
+          /usr/bin/shortcuts sign --mode anyone --input "$RUNNER_TEMP/LifeCycle.unsigned.shortcut" --output "$RUNNER_TEMP/LifeCycle.shortcut"
+          test -s "$RUNNER_TEMP/LifeCycle.shortcut"
+      - name: Publish signed generic installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view shortcut-v0.5.1 >/dev/null 2>&1; then
+            gh release upload shortcut-v0.5.1 "$RUNNER_TEMP/LifeCycle.shortcut" --clobber
+          else
+            gh release create shortcut-v0.5.1 "$RUNNER_TEMP/LifeCycle.shortcut" --target "$GITHUB_SHA" --title 'LifeCycle iPhone 捷徑 V0.5.1' --notes '通用唯讀捷徑，未包含任何個人金鑰。首次匯入須由使用者貼上自己的授權金鑰，並建立專用 LifeCycle 提醒事項列表。'
+          fi

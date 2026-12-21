@@ -34,5 +34,5 @@ export function shortcutToday(state,now=new Date()){
  const first=due[0]?.name.replace(/\s+/g,' ').trim();
  const title=count?'今日 '+count+' 項｜'+first:'LifeCycle｜今日無待辦';
  const notes=[date+'（台灣時間）',count+' 項待辦，'+overdue+' 項逾期',...due.map(t=>(t.due<date?'逾期':'今日')+'｜'+t.name+'（'+t.due+'）'),'請在 LifeCycle App 內完成任務。此提醒僅供顯示。'].join('\n');
- return {ok:true,date,title,notes,dueCount:count,overdueCount:overdue};
+ return {ok:true,status:'ready',date,title,widgetTitle:count?'LifeCycle｜'+title:title,notes,dueCount:count,overdueCount:overdue};
 }
