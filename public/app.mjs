@@ -1,5 +1,5 @@
-import {today,addCycle,daysUntil,nextAfter} from './cycles.mjs?v=0.5.4';
-import {initCloud} from './cloud-ui.mjs?v=0.5.4';
+import {today,addCycle,daysUntil,nextAfter} from './cycles.mjs?v=0.5.5';
+import {initCloud} from './cloud-ui.mjs?v=0.5.5';
 const $=id=>document.getElementById(id);
 const account=document.documentElement.dataset.account||'';
 const K='lifecycle-v01'+(account?':'+account:'');

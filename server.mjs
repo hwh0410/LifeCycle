@@ -40,23 +40,20 @@ export function validSubscription(sub){
     return u.protocol==='https:'&&(!u.port||u.port==='443')&&!u.username&&!u.password&&!u.hash&&permitted&&/^[\w-]{87}$/.test(sub.keys.p256dh)&&/^[\w-]{22}$/.test(sub.keys.auth);
   }catch{return false;}
 }
-// Public generic installer metadata only; never send personal credentials to GitHub.
-let installerCache=null,installerChecked=0;
-async function installerStatus(){
- if(installerCache&&Date.now()-installerChecked<60000)return installerCache;
- const url='https://github.com/hwh0410/LifeCycle/releases/download/shortcut-v0.5.1/LifeCycle.shortcut';
+// Public generic installer only: no account credentials or personalized payload.
+const installerUrl='/api/shortcut/download';
+const installerSha256='4f11f478e576103370416898052a82c7fa2e287248f45c30a90f1e4f31a56b85';
+async function installerBytes(){
  try{
-  const r=await fetch('https://api.github.com/repos/hwh0410/LifeCycle/releases/tags/shortcut-v0.5.1',{headers:{Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(8000)});
-  const d=r.ok?await r.json():null;
-  const ready=!!(d&&!d.draft&&!d.prerelease&&d.assets?.some(a=>a.name==='LifeCycle.shortcut'&&a.state==='uploaded'&&a.size>0&&a.browser_download_url===url));
-  installerCache={ready,url:ready?url:null};installerChecked=Date.now();return installerCache;
- }catch{return {ready:false,url:null};}
+  const data=await readFile(new URL('./shortcuts/LifeCycle.shortcut',import.meta.url));
+  return data.subarray(0,4).toString()==='AEA1'&&createHash('sha256').update(data).digest('hex')===installerSha256?data:null;
+ }catch{return null;}
 }
 const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   const path=new URL(req.url,'http://localhost').pathname;
-  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.5.4',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
+  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.5.5',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
   if(req.method==='GET'&&path==='/api/auth/status'){
    try{
     const user=session(req),actor=user&&google.multi?await exclusive(()=>account(req,false)):null;
@@ -112,7 +109,14 @@ const server=http.createServer(async(req,res)=>{
    }catch{return json(res,502,{error:'無法讀取使用者清單'});}
   }
   if(req.method==='GET'&&path==='/api/shortcut/installer'){
-   return json(res,200,await installerStatus());
+   const data=await installerBytes();
+   return json(res,200,{ready:!!data,url:data?installerUrl:null,size:data?.length||0,sha256:data?installerSha256:null});
+  }
+  if(path===installerUrl&&['GET','HEAD'].includes(req.method)){
+   const data=await installerBytes();
+   if(!data)return json(res,503,{error:'共用捷徑安裝套件暫時無法下載'});
+   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="LifeCycle.shortcut"','Content-Length':data.length,'Cache-Control':'no-store'});
+   return res.end(req.method==='HEAD'?undefined:data);
   }
   if(path==='/api/shortcut/key'||path==='/api/shortcut/today'){
    if(!google.multi||!google.ready||!cloudConfigured())return json(res,503,{error:'捷徑服務尚未設定'});

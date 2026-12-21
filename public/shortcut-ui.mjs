@@ -18,8 +18,8 @@ async function checkInstaller(){
  try{
   const r=await fetch('./api/shortcut/installer',{cache:'no-store',signal:AbortSignal.timeout(15000)});
   const d=await r.json();
-  if(d.ready&&d.url==='https://github.com/hwh0410/LifeCycle/releases/download/shortcut-v0.5.1/LifeCycle.shortcut'){
-   install.href=d.url;install.hidden=false;installStatus.textContent='共用安裝套件已簽署，請先產生並複製個人金鑰。';
+  if(r.ok&&d.ready&&d.url==='/api/shortcut/download'){
+   install.href=d.url;install.hidden=false;installStatus.textContent='共用簽署檔已就緒。首次安裝請先產生並複製個人金鑰。';
   }else{installStatus.textContent='共用安裝套件尚未就緒，請稍後再檢查。';}
  }catch{installStatus.textContent='目前無法確認安裝套件，請稍後重試。';}
 }

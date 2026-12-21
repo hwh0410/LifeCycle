@@ -115,3 +115,8 @@ shortcuts sign --mode anyone --input LifeCycle.unsigned.shortcut --output LifeCy
 
 ## V0.5.4 Safari / PWA 介面一致性
 版本化 CSS 及 JS 模組網址、登入前以 HTML hidden/inert 隔離主介面、重新取得 Service Worker 靜態資源，防止 Safari 舊快取混用深色樣式及新版 HTML；未登入僅顯示登入頁，登入後使用同一亮色介面。不改變資料、帳號與 PWA 安裝識別。
+
+
+## V0.5.5 共用 iPhone 捷徑正式下載
+使用 Mac 的 Apple Shortcuts CLI `--mode anyone` 簽署通用模板（31 個動作，無個人金鑰）。使用者提供的 AEA1 封裝以原始位元組儲存於 `shortcuts/LifeCycle.shortcut`；SHA-256 在 server.mjs 固定，缺檔或不符時下載失敗並隱藏按鈕。正式站 `/api/shortcut/installer` 回傳下載狀態，`/api/shortcut/download` 同源提供原始檔；不再依賴 GitHub Release API，也不經 PWA 離線快取。
+首次安裝仍須建立專用提醒事項列表、產生並複製自己的金鑰、使用 iPhone Safari 下載後匯入捷徑，手動執行並允許存取，再設定每日自動化及鎖屏小工具。此版已檢查檔案格式、原始模板與下載完整性，Apple 信任驗證與提醒事項動作仍需 iPhone 實機測試。未修改金鑰授權、雲端資料或推播流程。

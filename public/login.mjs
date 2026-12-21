@@ -16,10 +16,10 @@ try{
      try{const scoped=key+':owner',old=localStorage.getItem(key);if(localStorage.getItem(scoped)===null&&old!==null)localStorage.setItem(scoped,old);}catch{}
     }
    }
-   await import('./shortcut-ui.mjs?v=0.5.4').catch(()=>{});
-   if(a.admin){document.getElementById('admin-nav').hidden=false;await import('./admin.mjs?v=0.5.4');}
+   await import('./shortcut-ui.mjs?v=0.5.5').catch(()=>{});
+   if(a.admin){document.getElementById('admin-nav').hidden=false;await import('./admin.mjs?v=0.5.5');}
   }
-  await import('./app.mjs?v=0.5.4');
+  await import('./app.mjs?v=0.5.5');
   panel.hidden=true;
   for(const item of shell){item.hidden=false;item.inert=false;}
   document.body.classList.remove('locked');
