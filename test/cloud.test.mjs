@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,createSign} from 'node:crypto';
+import {decodeRows,encodeRows,validateData,planNotifications,runReminder,sessionToken,verifySession,verifyScheduler,replaceData} from '../cloud.mjs';
+const task={id:'one',name:'機車換機油',category:'vehicle',interval:60,unit:'day',mode:'completion',due:'2026-12-21',anchorDay:21};
+const makeState=()=>({revision:'initial',tasks:[task],history:[],subscriptions:[{id:'device',subscription:{endpoint:'example'}}],logs:[],_rows:1});
+const at=s=>new Date('2026-12-21T'+s+':00+08:00');
+test('07:00 台灣時間才發送，未到期不發送',()=>{assert.equal(planNotifications(makeState(),at('06:59')).reason,'outside-window');assert.equal(planNotifications(makeState(),at('07:00')).due.length,1);const s=makeState();s.tasks=[{...task,due:'2026-12-22'}];assert.equal(planNotifications(s,at('07:00')).reason,'no-due');});
+test('工作表 row 編碼解碼及防止覆寫陌生資料',()=>{const s=makeState(),r=decodeRows(encodeRows(s));assert.deepEqual(r.tasks,s.tasks);assert.deepEqual(r.subscriptions,s.subscriptions);assert.throws(()=>decodeRows([['other']]));assert.throws(()=>validateData({tasks:[{...task,due:'2026-02-30'}],history:[]}));});
+test('更新任務產生新 revision，不影響推播裝置',()=>{const s=makeState();replaceData(s,{tasks:[],history:[]});assert.notEqual(s.revision,'initial');assert.equal(s.subscriptions.length,1);});
+test('主要及備援排程去重；至少先持久化 sending',async()=>{const s=makeState();let sends=0,saveCount=0;const opts={read:async()=>s,write:async()=>{saveCount++;},send:async()=>{assert.equal(s.logs[0].status,'sending');sends++;}};const a=await runReminder({...opts,now:at('07:00')});assert.equal(a.accepted,1);assert.equal(saveCount,2);assert.equal((await runReminder({...opts,now:at('07:15')})).devices,0);assert.equal(sends,1);});
+test('明確拒絕才會重試；模糊逾時不重複',async()=>{const s=makeState(),opts={read:async()=>s,write:async()=>{},now:at('07:00')};assert.equal((await runReminder({...opts,send:async()=>{throw {statusCode:503}}})).failed,1);assert.equal((await runReminder({...opts,send:async()=>{throw Error('timeout')}})).unknown,1);assert.equal(planNotifications(s,at('07:15')).devices.length,0);});
+test('乾跑不發送不寫入',async()=>{const s=makeState();const x=await runReminder({read:async()=>s,write:async()=>{throw Error('write')},send:async()=>{throw Error('send')},dryRun:true,now:at('07:00')});assert.equal(x.due,1);assert.equal(s.logs.length,0);});
+test('Cookie 簽章與 GitHub OIDC 拒絕非指定 workflow',async()=>{
+ assert.ok(verifySession(sessionToken('secret'),'secret'));assert.equal(verifySession(sessionToken('other'),'secret'),false);
+ const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048}),jwk={...publicKey.export({format:'jwk'}),kid:'k'},now=Date.now(),base={iss:'https://token.actions.githubusercontent.com',aud:'lifecycle-scheduler',repository:'hwh0410/LifeCycle',ref:'refs/heads/main',workflow_ref:'hwh0410/LifeCycle/.github/workflows/reminders.yml@refs/heads/main',event_name:'schedule',exp:now/1000+300,nbf:now/1000-1};
+ const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),token=c=>{const u=enc({alg:'RS256',kid:'k'})+'.'+enc(c);return u+'.'+createSign('RSA-SHA256').update(u).sign(privateKey,'base64url');};
+ assert.equal(await verifyScheduler(token(base),now,async()=>[jwk]),true);
+ assert.equal(await verifyScheduler(token({...base,repository:'other/repo'}),now,async()=>[jwk]),false);
+ assert.equal(await verifyScheduler(token({...base,exp:now/1000-1}),now,async()=>[jwk]),false);
+});

@@ -20,3 +20,24 @@ Node.js 20 以上：`npm install`、`npm test`、`npm start`。預設 port 8080�
 
 ## 後續
 V0.2：任務功能完善（延後、個別提醒、匯出）；V0.3：Google 登入及 Sheets 同步；V0.4：每日自動排程、重送及去重；V1.0：實機長期驗證。
+
+## V0.2 — 雲端同步與免費自動提醒
+
+原有 Render 網址、PWA manifest ID 及 VAPID 金鑰均保留，避免重新安裝及遺失本機資料。此階段前端和 API 繼續同網域；PWA 支援離線快取，不先搬至 GitHub Pages，因為不同網域無法共用原本的 LocalStorage 和 PushSubscription。
+
+### 一次性資料庫設定（必要）
+1. 在 Google Cloud Console 新建或使用專案，啟用 Google Sheets API。建立專用 Service Account，下載 JSON 金鑰（請勿傳入對話或提交 GitHub）。
+2. 在 Google Drive 建立空白私人 Google Sheets，命名 LifeCycle_DB；用「共用」將服務帳戶的 client_email 新增為編輯者。不需要公開分享。
+3. 從試算表網址複製 /d/ 與 /edit 間的 ID。
+4. Render 的 lifecycle-pwa → Environment 新增 GOOGLE_SHEET_ID（試算表 ID）和 GOOGLE_SERVICE_ACCOUNT_JSON（完整 JSON）。保留 V0.1 的所有其他環境變數；重新部署後 /healthz 應顯示 cloudConfigured: true。這只代表設定存在，實際授權在連接雲端時驗證。
+5. 從 iPhone 的既有 App 開啟一次、重新整理或關閉重開以更新 V0.2。設定 → 雲端同步 → 輸入原 TEST_ACCESS_TOKEN → 連接雲端；若本機有資料但雲端尚空白，確認後選擇「使用本機資料更新雲端」。同步成功後點「啟用每日 07:00 提醒（本裝置）」。
+6. 後續本機編輯會自動同步；發生版本衝突時不覆寫，請自行選擇上傳/下載。登出不等於停用推播，請先停用每日通知。如需移除整個推播訂閱可點取消推播訂閱。
+
+系統會在你的私人試算表自動建立 LifeCycleState 工作表，資料按 type/id/label/data_json 分列儲存。既有其他工作表不會被修改。不要手動改動 LifeCycleState 的程式資料；App 資料版本會防止不同裝置互相覆寫。此版是單人模式，沿用高強度個人通行碼，非 Google OAuth 多使用者登入。
+
+### GitHub Actions
+reminders.yml 的時間為 UTC 22:50、23:15，即台灣翌日 06:50、07:15。主排程喚醒 Render、如果尚未 07:00 則等待；備援排程補發。伺服器自行檢查 07:00–11:59 的發送時段、是否到期、逐裝置同日已接受的通知，無到期事項不發送。推播接受不等於手機必然收到。推播明確拒絕可在備援重試，逾時或程序中斷等未知結果不自動重試以免重複；到期事項隔日仍會提醒。
+
+使用 GitHub OIDC 驗證特定 repo、main、workflow 及 event，無需把 VAPID 或服務帳戶私鑰放進 GitHub。可在 Actions 內手動 Run workflow（dry_run=true），僅檢查不發送；若 Google Sheets 尚未配置，排程會安全略過。GitHub 公開 repo 60 天沒有活動可能停用排程，須定期查看 Actions；免費排程會延遲或略過，無法保證準時。
+
+此版本尚未含原生鬧鐘、個別提醒時間、延後任務及 Google OAuth 登入。

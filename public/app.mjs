@@ -1,10 +1,11 @@
 import {today,addCycle,daysUntil,nextAfter} from './cycles.mjs';
+import {initCloud} from './cloud-ui.mjs';
 const $=id=>document.getElementById(id);
 const K='lifecycle-v01';
 let data={tasks:[],history:[]};try{const saved=JSON.parse(localStorage.getItem(K));if(saved&&Array.isArray(saved.tasks)&&Array.isArray(saved.history))data=saved;}catch{}
 let editing=null,toastTimer,reg=null,config=null;
 const icons={vehicle:'🛵',home:'🏠',personal:'👤',other:'📋'},units={day:'天',week:'週',month:'個月',year:'年'};
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(data));}catch{toast('無法儲存至此裝置，請勿關閉頁面。');}render();};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(data));}catch{toast('無法儲存至此裝置，請勿關閉頁面。');}render();cloud.changed();};
 function toast(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3500);}
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
 function empty(txt){return el('div','empty',txt);}
@@ -38,5 +39,6 @@ async function refresh(){
 $('enable').onclick=async()=>{try{if(!supported())return;const p=await Notification.requestPermission();if(p!=='granted'){status('通知未授權；請檢查系統通知設定。');return;}reg=await navigator.serviceWorker.ready;if(config?.configured&&!await reg.pushManager.getSubscription()){await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(config.publicKey)});}await refresh();}catch(e){status('訂閱失敗：'+e.message);}};
 $('local').onclick=async()=>{try{if(Notification.permission!=='granted')return status('請先允許通知');reg=await navigator.serviceWorker.ready;await reg.showNotification('LifeCycle 本機測試',{body:'此通知由本機 Service Worker 顯示，並非遠端推播。',icon:'./icon-192.png'});status('本機通知已要求顯示，請檢查通知中心。');}catch(e){status(e.message);}};
 $('remote').onclick=async()=>{const b=$('remote');b.disabled=true;try{const sub=await reg.pushManager.getSubscription(),token=$('token').value;if(!sub||!token)throw Error('請先訂閱並填入通行碼');const res=await fetch('./api/push/test',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({subscription:sub}),signal:AbortSignal.timeout(90000)});const out=await res.json();if(!res.ok)throw Error(out.error+(out.status?' ('+out.status+')':''));$('token').value='';status('推播服務已接受（HTTP '+out.status+'）。請查看手機通知中心；這不等於已確認送達。');}catch(e){status('遠端測試失敗：'+e.message);}finally{b.disabled=false;}};
-$('unsubscribe').onclick=async()=>{try{const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();await refresh();}catch(e){status(e.message);}};
+$('unsubscribe').onclick=async()=>{try{const sub=await reg.pushManager.getSubscription();if(sub){await cloud.removeDevice(sub.endpoint);await sub.unsubscribe();}await refresh();}catch(e){status(e.message);}};
+const cloud=initCloud({getData:()=>data,setData:d=>{data=d;localStorage.setItem(K,JSON.stringify(data));render();},toast});
 render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(e=>status('Service Worker 安裝失敗：'+e.message));window.addEventListener('pageshow',render);

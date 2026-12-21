@@ -2,17 +2,18 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import webpush from 'web-push';
+import {cloudConfigured,loadState,saveState,exclusive,publicState,replaceData,deviceId,sessionToken,verifySession,verifyScheduler,runReminder} from './cloud.mjs';
 
 const env=process.env;
 const configured=Boolean(env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_KEY&&env.VAPID_SUBJECT&&env.TEST_ACCESS_TOKEN?.length>=24);
 if(configured) webpush.setVapidDetails(env.VAPID_SUBJECT,env.VAPID_PUBLIC_KEY,env.VAPID_PRIVATE_KEY);
-const files={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/cycles.mjs':'cycles.mjs','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/apple-touch-icon.png':'apple-touch-icon.png'};
+const files={'/':'index.html','/index.html':'index.html','/style.css':'style.css','/app.mjs':'app.mjs','/cycles.mjs':'cycles.mjs','/cloud-ui.mjs':'cloud-ui.mjs','/sw.js':'sw.js','/manifest.webmanifest':'manifest.webmanifest','/icon-192.png':'icon-192.png','/icon-512.png':'icon-512.png','/apple-touch-icon.png':'apple-touch-icon.png'};
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',mjs:'text/javascript; charset=utf-8',js:'text/javascript; charset=utf-8',webmanifest:'application/manifest+json',png:'image/png'};
 const hash=v=>createHash('sha256').update(v).digest();
 const auth=v=>configured&&typeof v==='string'&&timingSafeEqual(hash(v),hash(env.TEST_ACCESS_TOKEN));
 let windowStart=Date.now(), attempts=0;
 function json(res,code,data){res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));}
-async function body(req){let result='';for await(const chunk of req){result+=chunk;if(Buffer.byteLength(result)>10000)throw Error('size');}return JSON.parse(result);}
+async function body(req,max=10000){let result='';for await(const chunk of req){result+=chunk;if(Buffer.byteLength(result)>max)throw Error('size');}return JSON.parse(result);}
 export function validSubscription(sub){
   try{
     const u=new URL(sub.endpoint);
@@ -25,8 +26,41 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   const path=new URL(req.url,'http://localhost').pathname;
-  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.1.0',pushConfigured:configured});
-  if(req.method==='GET'&&path==='/api/push/config')return json(res,200,{configured,publicKey:configured?env.VAPID_PUBLIC_KEY:null});
+  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.2.0',pushConfigured:configured,cloudConfigured:cloudConfigured()});
+  if(req.method==='GET'&&path==='/api/push/config')return json(res,200,{configured,cloudConfigured:cloudConfigured(),publicKey:configured?env.VAPID_PUBLIC_KEY:null});
+  if(path.startsWith('/api/cloud/')||path==='/api/scheduler/run'){
+    try{
+     if(!cloudConfigured())return json(res,503,{error:'雲端尚未設定：請設定 Google Sheets 服務帳戶。'});
+     if(path==='/api/scheduler/run'&&req.method==='POST'){
+      if(!await verifyScheduler((req.headers.authorization||'').replace(/^Bearer /,'')))return json(res,401,{error:'未授權排程執行'});
+      const d=await body(req);
+      const result=await exclusive(()=>runReminder({dryRun:d.dryRun===true,send:(sub,payload)=>webpush.sendNotification(sub,JSON.stringify(payload),{TTL:3600,urgency:'normal',timeout:10000})}));
+      return json(res,200,result);
+     }
+     if(req.method!=='GET'&&req.headers.origin!==('https://'+req.headers.host)&&!(process.env.NODE_ENV==='test'))return json(res,403,{error:'來源驗證失敗'});
+     const cookie=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('lc_session='))?.slice(11)||'';
+     if(path==='/api/cloud/connect'&&req.method==='POST'){
+      if(!auth((req.headers.authorization||'').replace(/^Bearer /,'')))return json(res,401,{error:'通行碼不正確'});
+      const state=await exclusive(loadState);
+      res.setHeader('Set-Cookie','lc_session='+sessionToken(env.TEST_ACCESS_TOKEN)+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000');
+      return json(res,200,publicState(state));
+     }
+     if(!verifySession(cookie,env.TEST_ACCESS_TOKEN))return json(res,401,{error:'請先連接雲端'});
+     if(path==='/api/cloud/disconnect'&&req.method==='POST'){res.setHeader('Set-Cookie','lc_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');return json(res,200,{ok:true});}
+     if(path==='/api/cloud/state'&&req.method==='GET')return json(res,200,publicState(await exclusive(loadState)));
+     if(path==='/api/cloud/state'&&req.method==='PUT'){
+      const d=await body(req,2000000);
+      return await exclusive(async()=>{const s=await loadState();if(d.revision!==s.revision)return json(res,409,{error:'雲端版本已更新，請先選擇保留哪一份資料。'});replaceData(s,d);await saveState(s);return json(res,200,publicState(s));});
+     }
+     if(path==='/api/cloud/device'&&['POST','DELETE'].includes(req.method)){
+      const d=await body(req);return await exclusive(async()=>{const s=await loadState();
+       if(req.method==='POST'){if(!validSubscription(d.subscription))return json(res,400,{error:'推播訂閱格式不正確'});const id=deviceId(d.subscription.endpoint);s.subscriptions=s.subscriptions.filter(x=>x.id!==id);if(s.subscriptions.length>=10)return json(res,400,{error:'裝置數量超過上限'});s.subscriptions.push({id,subscription:d.subscription});}
+       else {if(typeof d.endpoint!=='string')return json(res,400,{error:'缺少裝置識別'});s.subscriptions=s.subscriptions.filter(x=>x.id!==deviceId(d.endpoint));}
+       await saveState(s);return json(res,200,{ok:true,deviceCount:s.subscriptions.length});});
+     }
+     return json(res,404,{error:'Not found'});
+    }catch(e){return json(res,502,{error:e.message?.startsWith('Google')||e.message?.includes('資料')||e.message?.includes('服務帳戶')?e.message:'雲端操作失敗，請稍後重試'});}
+  }
   if(req.method==='POST'&&path==='/api/push/test'){
     if(!configured)return json(res,503,{error:'推播尚未設定'});
     if(!auth((req.headers.authorization||'').replace(/^Bearer /,'')))return json(res,401,{error:'測試通行碼不正確'});
