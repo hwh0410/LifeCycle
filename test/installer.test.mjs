@@ -20,7 +20,7 @@ test('共用簽署捷徑狀態、下載原始位元組與安全標頭',async()=>
   assert.deepEqual(d,{ready:true,url:'/api/shortcut/download',size:file.length,sha256:sha,version:'0.6.1'});
   const response=await fetch(base+d.url);
   assert.equal(response.status,200);
-  assert.equal(response.headers.get('content-disposition'),'attachment; filename="LifeCycle V0.6.1.shortcut"');
+  assert.equal(response.headers.get('content-disposition'),'attachment; filename="LifeCycle.shortcut"');
   assert.equal(response.headers.get('content-type'),'application/octet-stream');
   assert.equal(response.headers.get('cache-control'),'no-store');
   assert.deepEqual(Buffer.from(await response.arrayBuffer()),file);
