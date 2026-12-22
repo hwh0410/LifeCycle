@@ -54,7 +54,7 @@ const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   const path=new URL(req.url,'http://localhost').pathname;
-  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.7.2',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
+  if(req.method==='GET'&&path==='/healthz')return json(res,200,{ok:true,version:'0.7.3',pushConfigured:configured,cloudConfigured:cloudConfigured(),googleLoginEnabled:google.enabled,googleLoginReady:google.ready,multiUserEnabled:google.multi});
   if(req.method==='GET'&&path==='/api/auth/status'){
    try{
     const user=session(req),actor=user&&google.multi?await exclusive(()=>account(req,false)):null;
@@ -116,7 +116,7 @@ const server=http.createServer(async(req,res)=>{
   if(path===installerUrl&&['GET','HEAD'].includes(req.method)){
    const data=await installerBytes();
    if(!data)return json(res,503,{error:'共用捷徑安裝套件暫時無法下載'});
-   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="LifeCycle V0.6.1.shortcut"','Content-Length':data.length,'Cache-Control':'no-store'});
+   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="LifeCycle.shortcut"','Content-Length':data.length,'Cache-Control':'no-store'});
    return res.end(req.method==='HEAD'?undefined:data);
   }
   if(path==='/api/shortcut/key'||path==='/api/shortcut/today'){

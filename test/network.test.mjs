@@ -28,7 +28,7 @@ test('Service Worker 的 app shell 與靜態資源不依賴 Render；API、OAuth
  vm.runInNewContext(sw,{URL,self:{registration:{scope},addEventListener:(k,fn)=>events[k]=fn},caches:{open:async()=>cache},fetch:async()=>{network++;return '502';}});
  function request(path,mode='navigate',method='GET'){let response;events.fetch({request:{url:scope.slice(0,-1)+path,method,mode},respondWith:p=>response=p});return response;}
  assert.equal(await request('/'),'cached-shell');assert.equal(await request('/?login=denied'),'cached-shell');assert.equal(await request('/index.html'),'cached-shell');
- assert.equal(await request('/login.mjs?v=0.7.2','cors'),'cached-module');assert.equal(network,0);
+ assert.equal(await request('/login.mjs?v=0.7.3','cors'),'cached-module');assert.equal(network,0);
  for(const path of ['/auth/google/start','/auth/google/callback','/healthz','/api/auth/status','/api/cloud/state','/api/shortcut/today'])assert.equal(request(path),undefined);
  assert.equal(request('/','navigate','POST'),undefined);
 });
