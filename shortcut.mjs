@@ -25,6 +25,7 @@ export function verifyShortcut(token,key,now=Date.now()){
 export function matchesShortcut(record,claim){
  return !!(record&&claim&&record.expires===claim.expires&&record.hash===claim.hash);
 }
+export const WIDGET_MARKER='[LifeCycle:managed-widget:v1]';
 export function shortcutToday(state,now=new Date()){
  const {date}=taipeiClock(now);
  const due=state.tasks.filter(t=>t.due<=date).sort((a,b)=>a.due.localeCompare(b.due)||a.id.localeCompare(b.id));
@@ -34,5 +35,7 @@ export function shortcutToday(state,now=new Date()){
  const first=due[0]?.name.replace(/\s+/g,' ').trim();
  const title=count?'今日 '+count+' 項｜'+first:'LifeCycle｜今日無待辦';
  const notes=[date+'（台灣時間）',count+' 項待辦，'+overdue+' 項逾期',...due.map(t=>(t.due<date?'逾期':'今日')+'｜'+t.name+'（'+t.due+'）'),'請在 LifeCycle App 內完成任務。此提醒僅供顯示。'].join('\n');
- return {ok:true,status:'ready',date,title,widgetTitle:count?'LifeCycle｜'+title:title,notes,dueCount:count,overdueCount:overdue};
+ // Keep the legacy fields byte-for-byte compatible; the new shortcut opts in.
+ const compactTitle=count?(first||'待辦事項')+(count>1?' +'+(count-1):''):'今日無待辦';
+ return {ok:true,status:'ready',date,title,widgetTitle:count?'LifeCycle｜'+title:title,notes,dueCount:count,overdueCount:overdue,compactTitle,managedNotes:WIDGET_MARKER+'\n'+notes};
 }

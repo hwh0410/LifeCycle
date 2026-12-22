@@ -142,3 +142,8 @@ shortcuts sign --mode anyone --input LifeCycle.unsigned.shortcut --output LifeCy
 ## V0.7.3：正式版對外命名
 - 移除首頁、設定頁、教學與動態安裝狀態中的數字版本；下載附件統一為 `LifeCycle.shortcut`。保留示範任務功能。
 - 內部版本及離線快取同步更新；安裝 API 仍保留實際簽署檔版本、SHA-256 及原始位元組。已安裝的捷徑不需重新簽署、安裝或更換金鑰。
+
+## V0.7.4 鎖定畫面精簡摘要（待 Apple 簽署）
+- 新捷徑使用 `/api/shortcut/today-compact`：同一授權金鑰與唯讀資料，`compactTitle` 為最早到期任務名稱及其餘數量（如「換濾網 +2」），`managedNotes` 保留完整備註及專屬標記。舊 `/api/shortcut/today` 與既有欄位不移除、不更改。
+- 新通用模板 `shortcuts/LifeCycle-compact.unsigned.plist`：未填個人金鑰。尋找舊標題前綴或新備註標記（任一符合）；多筆停止、零筆沿用既有建立流程、一筆更新。先更新備註與到期日，最後移除舊標題前綴。請勿同時執行新舊捷徑；已存在多筆摘要須手動確認整理。iOS 系統動作尚需實機確認。
+- 目前線上下載仍是原始 Apple 已簽署檔；不以未簽署模板取代。Mac 以 `plutil -convert binary1 -o LifeCycle.unsigned.shortcut LifeCycle-compact.unsigned.plist`，再 `shortcuts sign --mode anyone --input LifeCycle.unsigned.shortcut --output LifeCycle.shortcut`。上傳新簽署檔後才更新安裝包固定雜湊及教學。

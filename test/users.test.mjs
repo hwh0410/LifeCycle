@@ -84,6 +84,11 @@ test('實際 HTTP API 隔離使用者、阻擋非管理者及跨帳號修改，�
   const stateView=await (await call(friend,u.id,'/api/cloud/state')).json();assert.equal(Object.hasOwn(stateView,'shortcut'),false);
   const due=await shortcut(token,'GET','?account=owner');assert.equal(due.status,200);
   const summary=await due.json();assert.match(summary.notes,/friend changed/);assert.doesNotMatch(summary.notes,/owner private/);
+  const compact=(t,method='GET')=>original(base+'/api/shortcut/today-compact',{method,headers:{Authorization:'Bearer '+t}});
+  const compactResponse=await compact(token);assert.equal(compactResponse.status,200);
+  const compactSummary=await compactResponse.json();assert.equal(compactSummary.compactTitle,summary.compactTitle);assert.match(compactSummary.managedNotes,/friend changed/);assert.doesNotMatch(compactSummary.managedNotes,/owner private/);
+  assert.equal((await compact('invalid')).status,401);assert.equal((await compact(token,'PUT')).status,405);
+  sheetsUnavailable=true;const compactFailure=await compact(token);assert.equal(compactFailure.status,503);assert.equal(Object.hasOwn(await compactFailure.json(),'compactTitle'),false);sheetsUnavailable=false;
   sheetsUnavailable=true;const unavailable=await shortcut(token);assert.equal(unavailable.status,503);assert.equal(unavailable.headers.get('Retry-After'),'5');const failure=await unavailable.json();assert.equal(failure.ok,false);assert.equal(failure.status,'unavailable');assert.equal(Object.hasOwn(failure,'widgetTitle'),false);sheetsUnavailable=false;assert.equal((await shortcut(token)).status,200);
   assert.equal((await shortcut(token,'PUT')).status,405);
   assert.equal((await original(base+'/api/cloud/state',{headers:{Authorization:'Bearer '+token,'X-LifeCycle-Account':u.id}})).status,401);

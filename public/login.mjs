@@ -1,4 +1,4 @@
-import {readJSON} from './network.mjs?v=0.7.3';
+import {readJSON} from './network.mjs?v=0.7.4';
 const panel=document.getElementById('login-panel'),message=document.getElementById('login-message');
 const btn=document.getElementById('google-signin');
 const shell=[document.querySelector('main'),document.querySelector('nav')];
@@ -28,10 +28,10 @@ try{
      try{const scoped=key+':owner',old=localStorage.getItem(key);if(localStorage.getItem(scoped)===null&&old!==null)localStorage.setItem(scoped,old);}catch{}
     }
    }
-   await import('./shortcut-ui.mjs?v=0.7.3').catch(()=>{});
-   if(a.admin){document.getElementById('admin-nav').hidden=false;await import('./admin.mjs?v=0.7.3');}
+   await import('./shortcut-ui.mjs?v=0.7.4').catch(()=>{});
+   if(a.admin){document.getElementById('admin-nav').hidden=false;await import('./admin.mjs?v=0.7.4');}
   }
-  await import('./app.mjs?v=0.7.3');
+  await import('./app.mjs?v=0.7.4');
   panel.hidden=true;
   for(const item of shell){item.hidden=false;item.inert=false;}
   document.body.classList.remove('locked');
