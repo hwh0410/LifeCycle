@@ -138,3 +138,7 @@ shortcuts sign --mode anyone --input LifeCycle.unsigned.shortcut --output LifeCy
 - 將使用者提供的原始 Apple AEA1 簽署安裝檔（25,472 bytes）以原始位元組替換 `shortcuts/LifeCycle.shortcut`，未解包、修改或重新簽署。SHA-256：`5c0ea374e70a71570912f5bf9186b94cc8c56d85d6bc80628bd26e47f8a84718`。
 - 正式下載狀態與附件檔名均標示 V0.6.1；下載前須符合固定雜湊與封裝標頭檢查。原始模板另存 `shortcuts/LifeCycle-V0.6.1.unsigned.plist`，已檢查空白金鑰與匯入問題。簽署封裝內部與 Apple 實機信任驗證仍依 iOS 判定。
 - 保留完整設定教學、帳號及資料同步、既有金鑰、自動化、健康檢查與快取策略；已正常使用 V0.6.1 者不必重新安裝，也不必重新產生金鑰。
+
+## V0.7.3：正式版對外命名
+- 移除首頁、設定頁、教學與動態安裝狀態中的數字版本；下載附件統一為 `LifeCycle.shortcut`。保留示範任務功能。
+- 內部版本及離線快取同步更新；安裝 API 仍保留實際簽署檔版本、SHA-256 及原始位元組。已安裝的捷徑不需重新簽署、安裝或更換金鑰。
