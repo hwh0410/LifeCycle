@@ -57,8 +57,25 @@ test('設定頁提供完整操作及捷徑指引，且保留實際控制項',()=
  assert.match(html,/匯入捷徑不會自動建立/);
 });
 
-test('定稿版明確標示 V0.6.1 正式下載檔，並移除等待簽署提示',()=>{
- assert.match(html,/download="LifeCycle V0.6.1.shortcut"/);
- assert.match(html,/LifeCycle V0.6.1。已正常使用此版本者不需要重新下載或設定/);
- assert.doesNotMatch(html,/舊版簽署檔則須先手動/);
+test('正式版介面及下載名稱不顯示數字版本，保留示範任務',()=>{
+ assert.match(html,/download="LifeCycle\.shortcut"/);
+ assert.match(html,/已正常使用者不需要重新下載或設定/);
+ assert.match(html,/id="sample"/);
+ assert.doesNotMatch(html,/(?:V\d+\.\d+\.\d+|目前版本|class="version")/);
+});
+
+test('捷徑就緒狀態不顯示 API 的內部版本號',async()=>{
+ const source=await readFile(new URL('../public/shortcut-ui.mjs',import.meta.url),'utf8');
+ for(const version of ['0.6.1','2.0.0',null]){
+  const elems={};
+  const getElementById=id=>elems[id]??={};
+  // Await initialization without changing any of the shortcut actions.
+  await vm.runInNewContext('(async()=>{'+source.replace('checkInstaller();\n\nissue.onclick','await checkInstaller();\n\nissue.onclick')+'})()',{
+   document:{getElementById},AbortSignal,fetch:async()=>({ok:true,json:async()=>({ready:true,url:'/api/shortcut/download',version})})
+  });
+  assert.equal(elems['shortcut-install'].hidden,false);
+  assert.equal(elems['shortcut-install'].textContent,'下載 LifeCycle 捷徑');
+  assert.match(elems['shortcut-install-status'].textContent,/正式簽署檔已就緒/);
+  assert.doesNotMatch(elems['shortcut-install-status'].textContent,/\d+\.\d+\.\d+/);
+ }
 });
